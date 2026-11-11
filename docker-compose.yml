@@ -1,0 +1,47 @@
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    ports:
+      - "${MYSQL_PORTA:-3306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: src/Dockerfile
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__Financas: "Server=mysql;Port=3306;Database=${MYSQL_DATABASE};User=${MYSQL_USER};Password=${MYSQL_PASSWORD}"
+      Database__AplicarMigracoesAoIniciar: "true"
+      Swagger__Habilitado: "true"
+      ServicosExternos__Auth__BaseUrl: ${AUTH_URL:-http://host.docker.internal:5001/}
+      ServicosExternos__IaWhatsApp__BaseUrl: ${IA_WHATSAPP_URL:-http://host.docker.internal:5002/}
+      ServicosExternos__OpenFinance__BaseUrl: ${OPEN_FINANCE_URL:-http://host.docker.internal:5003/}
+      ReverseProxy__Clusters__auth__Destinations__principal__Address: ${AUTH_URL:-http://host.docker.internal:5001/}
+      ReverseProxy__Clusters__ia-whatsapp__Destinations__principal__Address: ${IA_WHATSAPP_URL:-http://host.docker.internal:5002/}
+      ReverseProxy__Clusters__open-finance__Destinations__principal__Address: ${OPEN_FINANCE_URL:-http://host.docker.internal:5003/}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${API_PORTA:-8080}:8080"
+
+  # frontend: (Angular) – será adicionado depois
+
+volumes:
+  mysql-data:
