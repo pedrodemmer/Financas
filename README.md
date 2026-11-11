@@ -8,9 +8,9 @@ O sistema é dividido em 4 microserviços:
 
 | Serviço | Responsável | Acesso pelo gateway |
 |---|---|---|
-| Autenticação | outro dev | `/gateway/auth/*` |
-| IA + WhatsApp | outro dev | `/gateway/ia-whatsapp/*` |
-| Open Finance | outro dev | `/gateway/open-finance/*` |
+| Autenticação | Wagner | `/gateway/auth/*` |
+| IA + WhatsApp | Gabriel Sá | `/gateway/ia-whatsapp/*` |
+| Open Finance | João P. C. | `/gateway/open-finance/*` |
 | **Serviço principal** (este repositório) | — | `/api/*` |
 
 ```
