@@ -9,6 +9,7 @@ TestResults/
 
 # Segredos
 .env
+.env.example
 appsettings.*.local.json
 
 # Frontend
