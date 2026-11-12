@@ -11,7 +11,7 @@ O sistema é dividido em 4 microserviços:
 | Autenticação | Wagner | `/gateway/auth/*` |
 | IA + WhatsApp | Gabriel Sá | `/gateway/ia-whatsapp/*` |
 | Open Finance | João P. C. | `/gateway/open-finance/*` |
-| **Serviço principal** (este repositório) | — | `/api/*` |
+| **Serviço principal** (este repositório) | Pedro Demmer | `/api/*` |
 
 ```
 Frontend (Angular) ──► Serviço principal ──► MySQL
