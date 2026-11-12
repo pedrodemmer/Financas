@@ -1,7 +1,7 @@
-﻿using Financas.Clients;
-using Financas.Clients.Auth;
-using Financas.Clients.IaWhatsApp;
-using Financas.Clients.OpenFinance;
+﻿using Financas.MicroServices;
+using Financas.MicroServices.Auth;
+using Financas.MicroServices.IaWhatsApp;
+using Financas.MicroServices.OpenFinance;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Financas.Controllers;

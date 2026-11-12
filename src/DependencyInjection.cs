@@ -1,9 +1,9 @@
 ﻿using Financas.Repositories;
 using Financas.Services;
-using Financas.Clients;
-using Financas.Clients.Auth;
-using Financas.Clients.IaWhatsApp;
-using Financas.Clients.OpenFinance;
+using Financas.MicroServices;
+using Financas.MicroServices.Auth;
+using Financas.MicroServices.IaWhatsApp;
+using Financas.MicroServices.OpenFinance; 
 using Financas.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
