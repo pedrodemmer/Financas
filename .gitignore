@@ -6,11 +6,16 @@ obj/
 *.user
 *.suo
 TestResults/
+.tools/
+/src/
+/database/
 
 # Segredos
 .env
-.env.example
+.env.*
+!.env.example
 appsettings.*.local.json
+/demo-credentials.local.json
 
 # Frontend
 node_modules/

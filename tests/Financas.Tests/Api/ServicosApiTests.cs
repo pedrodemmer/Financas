@@ -1,9 +1,9 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Json;
-using Financas.Clients;
-using Financas.Clients.Auth;
-using Financas.Clients.IaWhatsApp;
-using Financas.Clients.OpenFinance;
+using Financas.MicroServices;
+using Financas.MicroServices.Auth;
+using Financas.MicroServices.IaWhatsApp;
+using Financas.MicroServices.OpenFinance;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 
@@ -18,7 +18,7 @@ public class ServicosApiTests
             .ReturnsAsync(new StatusServico("Autenticação", authNoAr));
         var ia = new Mock<IIaWhatsAppClient>();
         ia.Setup(c => c.VerificarDisponibilidadeAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new StatusServico("IA + WhatsApp", iaNoAr));
+            .ReturnsAsync(new StatusServico("IA + WhatsApp", iaNoAr, iaNoAr ? null : "Falha de conexão: ia-whatsapp.interno:8080; stack trace"));
         var openFinance = new Mock<IOpenFinanceClient>();
         openFinance.Setup(c => c.VerificarDisponibilidadeAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new StatusServico("Open Finance", openFinanceNoAr));
@@ -57,6 +57,17 @@ public class ServicosApiTests
     }
 
     [Fact]
+    public async Task Status_publico_nao_expoe_detalhes_internos()
+    {
+        using var factory = CriarFactory(true, false, true);
+
+        var status = await factory.CreateClient().GetFromJsonAsync<List<StatusServico>>("/api/servicos/status");
+
+        status.Should().ContainSingle(s => !s.Disponivel)
+            .Which.Detalhe.Should().BeNull();
+    }
+
+    [Fact]
     public async Task Swagger_nao_e_exposto_fora_de_desenvolvimento_por_padrao()
     {
         using var factory = CriarFactory(true, true, true);
@@ -65,4 +76,24 @@ public class ServicosApiTests
 
         resposta.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
+
+    [Fact]
+    public async Task Cors_permite_somente_origem_configurada()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+
+        using var permitido = new HttpRequestMessage(HttpMethod.Get, "/api/servicos/status");
+        permitido.Headers.Add("Origin", "https://frontend.test");
+        using var respostaPermitida = await client.SendAsync(permitido);
+
+        using var bloqueado = new HttpRequestMessage(HttpMethod.Get, "/api/servicos/status");
+        bloqueado.Headers.Add("Origin", "https://evil.test");
+        using var respostaBloqueada = await client.SendAsync(bloqueado);
+
+        respostaPermitida.Headers.GetValues("Access-Control-Allow-Origin").Should().ContainSingle()
+            .Which.Should().Be("https://frontend.test");
+        respostaBloqueada.Headers.Contains("Access-Control-Allow-Origin").Should().BeFalse();
+    }
+
 }

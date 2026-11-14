@@ -1,4 +1,4 @@
-﻿using Financas.Common;
+using Financas.Common;
 using Financas.Models;
 using Financas.Repositories;
 using Financas.Services;
@@ -8,6 +8,7 @@ namespace Financas.Tests.Domain;
 
 public class TransacaoServiceTests
 {
+    private static readonly Guid UsuarioId = Guid.Parse("22222222-2222-2222-2222-222222222222");
     private static readonly DateTime Agora = new(2026, 11, 11, 12, 0, 0, DateTimeKind.Utc);
 
     private readonly Mock<ITransacaoRepository> _repo = new();
@@ -26,7 +27,7 @@ public class TransacaoServiceTests
     [Fact]
     public async Task Criar_com_dados_validos_salva_e_retorna_transacao()
     {
-        var resultado = await _service.CriarAsync(DadosValidos());
+        var resultado = await _service.CriarAsync(UsuarioId, DadosValidos());
 
         resultado.Sucesso.Should().BeTrue();
         resultado.Valor!.Id.Should().NotBeEmpty();
@@ -40,7 +41,7 @@ public class TransacaoServiceTests
     {
         var dados = DadosValidos() with { Descricao = "  Mercado  ", Categoria = "   " };
 
-        var resultado = await _service.CriarAsync(dados);
+        var resultado = await _service.CriarAsync(UsuarioId, dados);
 
         resultado.Valor!.Descricao.Should().Be("Mercado");
         resultado.Valor.Categoria.Should().BeNull();
@@ -52,7 +53,7 @@ public class TransacaoServiceTests
     [InlineData("   ")]
     public async Task Criar_sem_descricao_falha_com_validacao(string? descricao)
     {
-        var resultado = await _service.CriarAsync(DadosValidos() with { Descricao = descricao });
+        var resultado = await _service.CriarAsync(UsuarioId, DadosValidos() with { Descricao = descricao });
 
         resultado.Sucesso.Should().BeFalse();
         resultado.TipoErro.Should().Be(TipoErro.Validacao);
@@ -65,7 +66,7 @@ public class TransacaoServiceTests
     [InlineData(-10)]
     public async Task Criar_com_valor_nao_positivo_falha(decimal valor)
     {
-        var resultado = await _service.CriarAsync(DadosValidos() with { Valor = valor });
+        var resultado = await _service.CriarAsync(UsuarioId, DadosValidos() with { Valor = valor });
 
         resultado.TipoErro.Should().Be(TipoErro.Validacao);
         resultado.Erros.Should().Contain(e => e.Contains("valor"));
@@ -74,7 +75,7 @@ public class TransacaoServiceTests
     [Fact]
     public async Task Criar_com_tipo_inexistente_falha()
     {
-        var resultado = await _service.CriarAsync(DadosValidos() with { Tipo = (TipoTransacao)99 });
+        var resultado = await _service.CriarAsync(UsuarioId, DadosValidos() with { Tipo = (TipoTransacao)99 });
 
         resultado.TipoErro.Should().Be(TipoErro.Validacao);
     }
@@ -84,7 +85,7 @@ public class TransacaoServiceTests
     {
         var descricao = new string('x', TransacaoService.TamanhoMaximoDescricao + 1);
 
-        var resultado = await _service.CriarAsync(DadosValidos() with { Descricao = descricao });
+        var resultado = await _service.CriarAsync(UsuarioId, DadosValidos() with { Descricao = descricao });
 
         resultado.TipoErro.Should().Be(TipoErro.Validacao);
     }
@@ -92,7 +93,7 @@ public class TransacaoServiceTests
     [Fact]
     public async Task Criar_sem_data_falha()
     {
-        var resultado = await _service.CriarAsync(DadosValidos() with { Data = default });
+        var resultado = await _service.CriarAsync(UsuarioId, DadosValidos() with { Data = default });
 
         resultado.Erros.Should().Contain(e => e.Contains("data"));
     }
@@ -100,7 +101,7 @@ public class TransacaoServiceTests
     [Fact]
     public async Task Criar_com_varios_erros_retorna_todos()
     {
-        var resultado = await _service.CriarAsync(new DadosTransacao(null, 0, TipoTransacao.Receita, null, default));
+        var resultado = await _service.CriarAsync(UsuarioId, new DadosTransacao(null, 0, TipoTransacao.Receita, null, default));
 
         resultado.Erros.Should().HaveCount(3);
     }
@@ -111,9 +112,9 @@ public class TransacaoServiceTests
     public async Task Obter_existente_retorna_transacao()
     {
         var existente = new Transacao { Id = Guid.NewGuid(), Descricao = "X" };
-        _repo.Setup(r => r.ObterPorIdAsync(existente.Id, It.IsAny<CancellationToken>())).ReturnsAsync(existente);
+        _repo.Setup(r => r.ObterPorIdAsync(existente.Id, UsuarioId, It.IsAny<CancellationToken>())).ReturnsAsync(existente);
 
-        var resultado = await _service.ObterAsync(existente.Id);
+        var resultado = await _service.ObterAsync(existente.Id, UsuarioId);
 
         resultado.Valor.Should().BeSameAs(existente);
     }
@@ -121,7 +122,7 @@ public class TransacaoServiceTests
     [Fact]
     public async Task Obter_inexistente_retorna_nao_encontrado()
     {
-        var resultado = await _service.ObterAsync(Guid.NewGuid());
+        var resultado = await _service.ObterAsync(Guid.NewGuid(), UsuarioId);
 
         resultado.TipoErro.Should().Be(TipoErro.NaoEncontrado);
     }
@@ -132,9 +133,9 @@ public class TransacaoServiceTests
     public async Task Atualizar_existente_altera_campos_e_data_de_atualizacao()
     {
         var existente = new Transacao { Id = Guid.NewGuid(), Descricao = "Antiga", Valor = 1, Tipo = TipoTransacao.Receita };
-        _repo.Setup(r => r.ObterPorIdAsync(existente.Id, It.IsAny<CancellationToken>())).ReturnsAsync(existente);
+        _repo.Setup(r => r.ObterPorIdAsync(existente.Id, UsuarioId, It.IsAny<CancellationToken>())).ReturnsAsync(existente);
 
-        var resultado = await _service.AtualizarAsync(existente.Id, DadosValidos());
+        var resultado = await _service.AtualizarAsync(existente.Id, UsuarioId, DadosValidos());
 
         resultado.Sucesso.Should().BeTrue();
         existente.Descricao.Should().Be("Mercado");
@@ -146,7 +147,7 @@ public class TransacaoServiceTests
     [Fact]
     public async Task Atualizar_inexistente_retorna_nao_encontrado()
     {
-        var resultado = await _service.AtualizarAsync(Guid.NewGuid(), DadosValidos());
+        var resultado = await _service.AtualizarAsync(Guid.NewGuid(), UsuarioId, DadosValidos());
 
         resultado.TipoErro.Should().Be(TipoErro.NaoEncontrado);
         _repo.Verify(r => r.AtualizarAsync(It.IsAny<Transacao>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -156,9 +157,9 @@ public class TransacaoServiceTests
     public async Task Atualizar_com_dados_invalidos_nao_altera_a_transacao()
     {
         var existente = new Transacao { Id = Guid.NewGuid(), Descricao = "Antiga", Valor = 1 };
-        _repo.Setup(r => r.ObterPorIdAsync(existente.Id, It.IsAny<CancellationToken>())).ReturnsAsync(existente);
+        _repo.Setup(r => r.ObterPorIdAsync(existente.Id, UsuarioId, It.IsAny<CancellationToken>())).ReturnsAsync(existente);
 
-        var resultado = await _service.AtualizarAsync(existente.Id, DadosValidos() with { Valor = -1 });
+        var resultado = await _service.AtualizarAsync(existente.Id, UsuarioId, DadosValidos() with { Valor = -1 });
 
         resultado.TipoErro.Should().Be(TipoErro.Validacao);
         existente.Descricao.Should().Be("Antiga");
@@ -171,9 +172,9 @@ public class TransacaoServiceTests
     public async Task Remover_existente_remove()
     {
         var existente = new Transacao { Id = Guid.NewGuid() };
-        _repo.Setup(r => r.ObterPorIdAsync(existente.Id, It.IsAny<CancellationToken>())).ReturnsAsync(existente);
+        _repo.Setup(r => r.ObterPorIdAsync(existente.Id, UsuarioId, It.IsAny<CancellationToken>())).ReturnsAsync(existente);
 
-        var resultado = await _service.RemoverAsync(existente.Id);
+        var resultado = await _service.RemoverAsync(existente.Id, UsuarioId);
 
         resultado.Sucesso.Should().BeTrue();
         _repo.Verify(r => r.RemoverAsync(existente, It.IsAny<CancellationToken>()), Times.Once);
@@ -182,7 +183,7 @@ public class TransacaoServiceTests
     [Fact]
     public async Task Remover_inexistente_retorna_nao_encontrado()
     {
-        var resultado = await _service.RemoverAsync(Guid.NewGuid());
+        var resultado = await _service.RemoverAsync(Guid.NewGuid(), UsuarioId);
 
         resultado.TipoErro.Should().Be(TipoErro.NaoEncontrado);
         _repo.Verify(r => r.RemoverAsync(It.IsAny<Transacao>(), It.IsAny<CancellationToken>()), Times.Never);

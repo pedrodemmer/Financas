@@ -1,8 +1,8 @@
-﻿using System.Net;
-using Financas.Clients;
-using Financas.Clients.Auth;
-using Financas.Clients.IaWhatsApp;
-using Financas.Clients.OpenFinance;
+using System.Net;
+using Financas.MicroServices;
+using Financas.MicroServices.Auth;
+using Financas.MicroServices.IaWhatsApp;
+using Financas.MicroServices.OpenFinance;
 using Microsoft.Extensions.Options;
 
 namespace Financas.Tests.Infra;
