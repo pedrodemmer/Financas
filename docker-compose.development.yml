@@ -1,4 +1,12 @@
 services:
+  # Só em desenvolvimento: expõe o MySQL para a máquina local (ex.: MySQL Workbench).
+  # A rede api-database é interna e não publica portas, por isso a rede extra mysql-local.
+  mysql:
+    ports:
+      - "127.0.0.1:${MYSQL_PORTA:-3306}:3306"
+    networks:
+      - mysql-local
+
   finance-api:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
@@ -28,3 +36,7 @@ services:
     networks:
       - gateway-services
       - api-database
+
+networks:
+  mysql-local:
+    driver: bridge
