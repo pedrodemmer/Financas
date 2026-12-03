@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/services/">
+    <Project Path="services/gateway/Financas.Gateway.csproj" />
+    <Project Path="services/finance-api/Financas.csproj" />
+    <Project Path="services/auth/TccProway.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Financas.Tests/Financas.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path="docker-compose.yml" />
+    <File Path=".env.example" />
+  </Folder>
+</Solution>

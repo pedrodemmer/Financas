@@ -1,0 +1,42 @@
+services:
+  # Só em desenvolvimento: expõe o MySQL para a máquina local (ex.: MySQL Workbench).
+  # A rede api-database é interna e não publica portas, por isso a rede extra mysql-local.
+  mysql:
+    ports:
+      - "127.0.0.1:${MYSQL_PORTA:-3306}:3306"
+    networks:
+      - mysql-local
+
+  finance-api:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ServicosExternos__Auth__BaseUrl: http://auth:8080/
+
+  gateway:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ReverseProxy__Clusters__auth__Destinations__principal__Address: http://auth:8080/
+
+  auth:
+    build:
+      context: .
+      dockerfile: services/auth/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: "8080"
+      MYSQL_CONNECTION_STRING: "Server=mysql;Port=3306;Database=${MYSQL_DATABASE:?Defina MYSQL_DATABASE no .env};User=${MYSQL_USER:?Defina MYSQL_USER no .env};Password=${MYSQL_PASSWORD:?Defina MYSQL_PASSWORD no .env}"
+      JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET no .env}
+      Jwt__Issuer: ${JWT_ISSUER:-TccProway}
+      Jwt__Audience: ${JWT_AUDIENCE:-TccProway.Client}
+      Cors__AllowedOrigins__0: ${CORS_ORIGIN:-http://localhost:4200}
+    networks:
+      - gateway-services
+      - api-database
+
+networks:
+  mysql-local:
+    driver: bridge

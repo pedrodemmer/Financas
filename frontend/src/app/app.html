@@ -1,0 +1,1031 @@
+@if (isStatusPage) {
+  <main class="public-status-page workspace-backdrop">
+    <a class="brand" href="/" aria-label="Finanças, início">
+      <span class="brand-mark"><app-icon nome="brand" /></span><span>finanças<span class="brand-dot">.</span></span>
+    </a>
+    <section class="public-status-card" aria-labelledby="status-title">
+      <h1 id="status-title">Status dos serviços</h1>
+      <p class="status-page-subtitle">Disponibilidade dos serviços da plataforma.</p>
+      <div class="public-status-list">
+        @for (nome of servicosMonitorados; track nome) {
+          @let estado = statusPorNome()[nome];
+          <div class="public-status-row">
+            <span>{{ nome }}</span>
+            <span class="public-status-value" [class.status-is-online]="estado?.disponivel" [class.status-is-offline]="estado && !estado.disponivel">
+              <i></i>{{ consultandoServicos() ? 'Verificando' : estado?.disponivel ? 'Online' : estado ? 'Indisponível' : 'Aguardando' }}
+            </span>
+          </div>
+        }
+      </div>
+      <div class="public-status-footer">
+        <span>{{ atualizadoEm() ? 'Última verificação às ' + atualizadoEm() : 'Consultando serviços…' }}</span>
+        <button type="button" (click)="atualizarStatusServicos()" [disabled]="consultandoServicos()">{{ consultandoServicos() ? 'Atualizando…' : 'Atualizar' }}</button>
+      </div>
+    </section>
+  </main>
+} @else if (!auth.session()) {
+  <main class="auth-background workspace-backdrop">
+    <div class="auth-page">
+    <section class="auth-story">
+      <div class="brand">
+        <span class="brand-mark"><app-icon nome="brand" /></span>
+        <span>finanças<span class="brand-dot">.</span></span>
+      </div>
+
+      <div class="story-copy">
+        <h2>Suas finanças em um só lugar</h2>
+        <p>Acompanhe transações, orçamentos e metas de economia.</p>
+      </div>
+
+      <div class="story-preview" aria-hidden="true">
+        <div class="preview-top"><span>Saldo do mês</span><span class="preview-pill">Exemplo</span></div>
+        <strong>R$ 4.280,50</strong>
+        <div class="preview-chart">
+          <i style="--bar: 42%"></i><i style="--bar: 67%"></i><i style="--bar: 51%"></i><i style="--bar: 84%"></i><i style="--bar: 59%"></i><i style="--bar: 100%"></i><i style="--bar: 73%"></i>
+        </div>
+        <div class="preview-months"><span>JUN</span><span>JUL</span><span>AGO</span><span>SET</span><span>OUT</span><span>NOV</span><span>DEZ</span></div>
+      </div>
+    </section>
+
+    <section class="auth-panel">
+      <div class="mobile-brand brand">
+        <span class="brand-mark"><app-icon nome="brand" /></span><span>finanças<span class="brand-dot">.</span></span>
+      </div>
+      <div class="auth-card">
+        <h1>{{ modoAcesso() === 'entrar' ? 'Entre na sua conta' : 'Crie sua conta' }}</h1>
+
+        @if (mensagemErro()) { <div class="alert alert-error" role="alert">{{ mensagemErro() }}</div> }
+        @if (mensagemSucesso()) { <div class="alert alert-success" role="status">{{ mensagemSucesso() }}</div> }
+
+        <form class="auth-form" (ngSubmit)="modoAcesso() === 'entrar' ? entrar() : cadastrar()">
+          @if (modoAcesso() === 'criar') {
+            <label for="nome">Como podemos te chamar?</label>
+            <input id="nome" type="text" autocomplete="name" placeholder="Seu nome" [ngModel]="nome()" (ngModelChange)="nome.set($event)" name="nome" required maxlength="120" />
+          }
+          <label for="email">E-mail</label>
+          <input id="email" type="email" autocomplete="email" placeholder="voce@exemplo.com" [ngModel]="email()" (ngModelChange)="email.set($event)" name="email" required />
+          <label for="senha">Senha</label>
+          <input id="senha" type="password" [attr.autocomplete]="modoAcesso() === 'entrar' ? 'current-password' : 'new-password'" placeholder="Sua senha" [ngModel]="senha()" (ngModelChange)="senha.set($event)" name="senha" required minlength="8" />
+          <button class="button button-primary auth-submit" type="submit" [disabled]="enviando() || !email() || !senha() || (modoAcesso() === 'criar' && !nome())">
+            {{ enviando() ? 'Aguarde…' : modoAcesso() === 'entrar' ? 'Entrar' : 'Criar conta' }}
+            @if (!enviando()) { <app-icon nome="arrow" /> }
+          </button>
+        </form>
+        <div class="auth-switch">
+          {{ modoAcesso() === 'entrar' ? 'Ainda não tem uma conta?' : 'Já tem uma conta?' }}
+          <button type="button" (click)="trocarModo()">{{ modoAcesso() === 'entrar' ? 'Criar conta' : 'Entrar' }}</button>
+        </div>
+        <p class="auth-legal">Ao continuar, você concorda em usar este ambiente de demonstração para organizar suas finanças.</p>
+      </div>
+    </section>
+    </div>
+  </main>
+} @else {
+  <div class="dashboard-background workspace-backdrop">
+  <div class="dashboard-shell">
+    <aside class="sidebar">
+      <div class="sidebar-content">
+      <a class="brand" href="/" aria-label="Finanças, início">
+        <span class="brand-mark"><app-icon nome="brand" /></span><span>finanças<span class="brand-dot">.</span></span>
+      </a>
+      <nav class="side-nav side-nav-primary" aria-label="Navegação principal">
+        <button class="nav-item" [class.active]="pagina() === 'inicio'" [attr.aria-current]="pagina() === 'inicio' ? 'page' : null" type="button" (click)="selecionarPagina('inicio')">
+          <app-icon nome="overview" /> Visão geral
+        </button>
+        <button class="nav-item" [class.active]="pagina() === 'transacoes'" [attr.aria-current]="pagina() === 'transacoes' ? 'page' : null" type="button" (click)="selecionarPagina('transacoes')">
+          <app-icon nome="transactions" /> Transações
+        </button>
+        <button class="nav-item" [class.active]="pagina() === 'planejamento'" [attr.aria-current]="pagina() === 'planejamento' ? 'page' : null" type="button" (click)="selecionarPagina('planejamento')">
+          <app-icon nome="planning" /> Planejamento
+        </button>
+        <button class="nav-item" [class.active]="pagina() === 'relatorios'" [attr.aria-current]="pagina() === 'relatorios' ? 'page' : null" type="button" (click)="selecionarPagina('relatorios')">
+          <app-icon nome="report" /> Relatórios
+        </button>
+        <button class="nav-item chie-nav" [class.active]="pagina() === 'chie'" [attr.aria-current]="pagina() === 'chie' ? 'page' : null" type="button" (click)="selecionarPagina('chie')">
+          <app-icon nome="sparkles" /> Chie
+        </button>
+      </nav>
+      <nav class="side-nav side-nav-shortcuts" aria-labelledby="planning-shortcuts-title">
+        <p class="sidebar-label" id="planning-shortcuts-title">Atalhos</p>
+        <button class="nav-item" [class.active]="pagina() === 'planejamento' && abaPlanejamento() === 'orcamentos'" type="button" (click)="selecionarPagina('planejamento', 'orcamentos')">
+          <app-icon nome="wallet" /> Orçamentos
+        </button>
+        <button class="nav-item" [class.active]="pagina() === 'planejamento' && abaPlanejamento() === 'recorrencias'" type="button" (click)="selecionarPagina('planejamento', 'recorrencias')">
+          <app-icon nome="repeat" /> Recorrências
+        </button>
+        <button class="nav-item" [class.active]="pagina() === 'planejamento' && abaPlanejamento() === 'metas'" type="button" (click)="selecionarPagina('planejamento', 'metas')">
+          <app-icon nome="target" /> Metas de economia
+        </button>
+      </nav>
+      <div class="sidebar-bottom">
+        <button class="button button-primary sidebar-create" type="button" (click)="abrirNovaTransacao()">
+          <app-icon nome="plus" /> Nova transação
+        </button>
+        <button class="profile-button" type="button" title="Sair da conta" aria-label="Sair da conta" (click)="sair()">
+          <span class="avatar">{{ (auth.user()?.nome || 'U').slice(0, 1).toUpperCase() }}</span>
+          <span class="profile-copy"><strong>{{ auth.user()?.nome || 'Minha conta' }}</strong><small>{{ auth.user()?.email || 'Sessão ativa' }}</small></span>
+          <app-icon class="logout-icon" nome="logout" />
+        </button>
+      </div>
+      </div>
+    </aside>
+
+    <main class="dashboard-main">
+      <header class="topbar">
+        <div>
+          <h1>{{ titulosPaginas[pagina()] }}</h1>
+          @if (pagina() === 'inicio') { <p class="topbar-date">{{ hoje }}</p> }
+          @if (pagina() === 'chie') { <p class="topbar-date">Assistente financeira</p> }
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="topbar-search icon-button" title="Buscar transações" aria-label="Buscar transações" (click)="buscarTransacoes()">
+            <app-icon nome="search" />
+          </button>
+          <button type="button" class="button button-primary icon-button new-transaction" title="Nova transação" aria-label="Nova transação" (click)="abrirNovaTransacao()">
+            <app-icon nome="plus" />
+          </button>
+        </div>
+      </header>
+
+      @if (mensagemErro()) { <div class="alert alert-error dashboard-alert" role="alert">{{ mensagemErro() }}</div> }
+      @if (mensagemSucesso()) { <div class="alert alert-success dashboard-alert" role="status">{{ mensagemSucesso() }}</div> }
+
+      @if (pagina() === 'chie') { <app-chie /> }
+
+      @if (pagina() === 'inicio') {
+        <app-overview
+          [transacoes]="transacoes()"
+          [orcamentos]="orcamentos()"
+          [recorrencias]="recorrenciasOrdenadas()"
+          [relatorio]="relatorio()"
+          [totais]="totaisVisaoGeral()"
+          [mes]="mesSelecionado()"
+          [carregando]="carregando()"
+          (abrirTransacoes)="selecionarPagina('transacoes')"
+          (abrirRelatorios)="selecionarPagina('relatorios')"
+          (abrirPlanejamento)="selecionarPagina('planejamento', $event)"
+          (novaTransacao)="abrirNovaTransacao()"
+        />
+      }
+
+      @if (pagina() === 'transacoes') { <section class="transactions-panel" aria-labelledby="transactions-title">
+        <div class="panel-heading">
+          <h2 id="transactions-title">Movimentações</h2>
+          <label class="search-box"><app-icon nome="search" /><input #campoBusca type="search" placeholder="Buscar por descrição ou categoria" aria-label="Buscar transação" [ngModel]="busca()" (ngModelChange)="busca.set($event)" /></label>
+        </div>
+        <div class="table-toolbar">
+          <div class="filter-tabs" aria-label="Filtrar transações">
+            <button type="button" [class.selected]="filtro() === 'Todas'" [attr.aria-pressed]="filtro() === 'Todas'" (click)="filtro.set('Todas')">Todas</button>
+            <button type="button" [class.selected]="filtro() === 'Receitas'" [attr.aria-pressed]="filtro() === 'Receitas'" (click)="filtro.set('Receitas')">Entradas</button>
+            <button type="button" [class.selected]="filtro() === 'Despesas'" [attr.aria-pressed]="filtro() === 'Despesas'" (click)="filtro.set('Despesas')">Saídas</button>
+          </div>
+          <span class="transaction-count">{{ visiveis().length }} {{ visiveis().length === 1 ? 'registro' : 'registros' }}</span>
+        </div>
+
+        <div class="transaction-list">
+          @if (carregando()) {
+            <div class="empty-state"><span class="loading-dot"></span> Carregando suas transações…</div>
+          } @else if (visiveis().length === 0) {
+            <div class="empty-state">
+              <span class="empty-icon"><app-icon nome="transactions" /></span>
+              @if (busca() || filtro() !== 'Todas') {
+                <strong>Nenhuma transação encontrada.</strong>
+              } @else {
+                <strong>Nenhuma transação registrada.</strong>
+                <button class="button button-secondary" type="button" (click)="abrirNovaTransacao()"><app-icon nome="plus" /> Adicionar transação</button>
+              }
+            </div>
+          } @else {
+            <div class="transaction-row transaction-header"><span>DESCRIÇÃO</span><span>CATEGORIA</span><span>DATA</span><span>VALOR</span><span></span></div>
+            @for (item of visiveis(); track item.id) {
+              <article class="transaction-row">
+                <div class="transaction-name"><span class="transaction-type-icon" [class.income-type]="item.tipo === 'Receita'"><app-icon [nome]="item.tipo === 'Receita' ? 'income' : 'expense'" /></span><span><strong>{{ item.descricao }}</strong><small>{{ item.tipo === 'Receita' ? 'Entrada' : 'Saída' }}</small></span></div>
+                <span class="category-cell"><span class="category-dot" [class.income-dot]="item.tipo === 'Receita'"></span>{{ item.categoria || 'Sem categoria' }}</span>
+                <span class="date-cell">{{ formatarData(item.data) }}</span>
+                <strong class="amount-cell" [class.amount-income]="item.tipo === 'Receita'">{{ item.tipo === 'Receita' ? '+' : '−' }} {{ formatarMoeda(item.valor) }}</strong>
+                <div class="row-actions"><button type="button" [attr.aria-label]="'Editar ' + item.descricao" title="Editar" (click)="editar(item)"><app-icon nome="edit" /></button><button type="button" [attr.aria-label]="'Excluir ' + item.descricao" title="Excluir" (click)="excluir(item)"><app-icon nome="close" /></button></div>
+              </article>
+            }
+          }
+        </div>
+      </section> }
+
+      @if (pagina() === 'planejamento') {
+        <section class="planning-container">
+          <!-- Planning Header & Month Selector -->
+          <div class="planning-header-card">
+            <div class="planning-header-info">
+              <span class="eyebrow">GESTÃO & METAS</span>
+              <h2>Planejamento Financeiro</h2>
+              <p>Defina limites mensais, acompanhe compromissos recorrentes e alcance suas metas de economia.</p>
+            </div>
+            <div class="planning-header-controls">
+              <div class="month-stepper">
+                <button type="button" class="month-step-btn" (click)="mesAnterior()" title="Mês anterior">‹</button>
+                <input type="month" [ngModel]="mesSelecionado()" (ngModelChange)="mudarMes($event)" class="month-input" />
+                <button type="button" class="month-step-btn" (click)="proximoMes()" title="Próximo mês">›</button>
+                <button type="button" class="month-now-btn" (click)="irParaMesAtual()" title="Ir para o mês atual">Hoje</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Navigation Pills / Filter Tabs -->
+          <div class="planning-nav-tabs">
+            <button type="button" class="plan-tab-btn" [class.active]="abaPlanejamento() === 'todos'" (click)="abaPlanejamento.set('todos')">
+              <app-icon class="plan-tab-icon" nome="overview" />
+              <span>Visão Geral</span>
+            </button>
+            <button type="button" class="plan-tab-btn" [class.active]="abaPlanejamento() === 'orcamentos'" (click)="abaPlanejamento.set('orcamentos')">
+              <app-icon class="plan-tab-icon" nome="wallet" />
+              <span>Orçamentos ({{ orcamentos().length }})</span>
+            </button>
+            <button type="button" class="plan-tab-btn" [class.active]="abaPlanejamento() === 'recorrencias'" (click)="abaPlanejamento.set('recorrencias')">
+              <app-icon class="plan-tab-icon" nome="repeat" />
+              <span>Contas Recorrentes ({{ recorrencias().length }})</span>
+            </button>
+            <button type="button" class="plan-tab-btn" [class.active]="abaPlanejamento() === 'metas'" (click)="abaPlanejamento.set('metas')">
+              <app-icon class="plan-tab-icon" nome="target" />
+              <span>Metas de Economia ({{ metas().length }})</span>
+            </button>
+          </div>
+
+          <!-- KPI Summary Cards -->
+          <div class="planning-kpi-grid">
+            <div class="plan-kpi-card" [class.card-alert]="orcamentosAlertaCount() > 0">
+              <div class="plan-kpi-top">
+                <span class="plan-kpi-label">ORÇAMENTO DO MÊS</span>
+                @if (orcamentosAlertaCount() > 0) {
+                  <span class="plan-badge-warning">{{ orcamentosAlertaCount() }} em alerta</span>
+                } @else {
+                  <span class="plan-badge-success">Sob controle</span>
+                }
+              </div>
+              <div class="plan-kpi-val">{{ formatarMoeda(totalOrcado()) }}</div>
+              <div class="plan-kpi-progress">
+                <div class="plan-progress-bar">
+                  <div class="plan-progress-fill" [class.fill-danger]="percentualGeralOrcamento() >= 100" [class.fill-warning]="percentualGeralOrcamento() >= 80 && percentualGeralOrcamento() < 100" [style.width.%]="Math.min(percentualGeralOrcamento(), 100)"></div>
+                </div>
+                <div class="plan-progress-meta">
+                  <span>{{ percentualGeralOrcamento() }}% consumido</span>
+                  <span>Gasto: {{ formatarMoeda(totalGastoOrcado()) }}</span>
+                </div>
+              </div>
+              <div class="plan-kpi-footer">
+                @if (saldoGeralOrcamento() >= 0) {
+                  <span class="text-positive">Disponível: {{ formatarMoeda(saldoGeralOrcamento()) }}</span>
+                } @else {
+                  <span class="text-negative">Excedido em {{ formatarMoeda(Math.abs(saldoGeralOrcamento())) }}</span>
+                }
+              </div>
+            </div>
+
+            <div class="plan-kpi-card">
+              <div class="plan-kpi-top">
+                <span class="plan-kpi-label">CONTAS RECORRENTES</span>
+                @if (recorrenciasProximasCount() > 0) {
+                  <span class="plan-badge-warning">{{ recorrenciasProximasCount() }} vencem em 7d</span>
+                } @else {
+                  <span class="plan-badge-neutral">{{ recorrencias().length }} ativas</span>
+                }
+              </div>
+              <div class="plan-kpi-val">{{ formatarMoeda(totalRecorrenteMensal()) }}<small class="kpi-sub">/mês</small></div>
+              <p class="plan-kpi-detail">Compromissos fixos e assinaturas mensais programadas.</p>
+              <div class="plan-kpi-footer">
+                <span>Impacto anual: <strong>{{ formatarMoeda(totalRecorrenteMensal() * 12) }}</strong></span>
+              </div>
+            </div>
+
+            <div class="plan-kpi-card">
+              <div class="plan-kpi-top">
+                <span class="plan-kpi-label">POUPANÇA & METAS</span>
+                @if (metasConcluidasCount() > 0) {
+                  <span class="plan-badge-success">{{ metasConcluidasCount() }} concluída(s)</span>
+                } @else {
+                  <span class="plan-badge-neutral">{{ metas().length }} em andamento</span>
+                }
+              </div>
+              <div class="plan-kpi-val">{{ formatarMoeda(totalMetasGuardado()) }}</div>
+              <div class="plan-kpi-progress">
+                <div class="plan-progress-bar">
+                  <div class="plan-progress-fill fill-goals" [style.width.%]="percentualGeralMetas()"></div>
+                </div>
+                <div class="plan-progress-meta">
+                  <span>{{ percentualGeralMetas() }}% acumulado</span>
+                  <span>Alvo: {{ formatarMoeda(totalMetasAlvo()) }}</span>
+                </div>
+              </div>
+              <div class="plan-kpi-footer">
+                <span>Restam <strong>{{ formatarMoeda(Math.max(0, totalMetasAlvo() - totalMetasGuardado())) }}</strong> para todos os alvos</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 1: Orçamentos por Categoria -->
+          @if (abaPlanejamento() === 'todos' || abaPlanejamento() === 'orcamentos') {
+            <section class="plan-section-card">
+              <div class="plan-section-header">
+                <div class="section-title-wrap">
+                  <span class="section-icon">📊</span>
+                  <div>
+                    <h3>Orçamentos por Categoria</h3>
+                    <p>Monitore e controle seus gastos mensais para manter a saúde financeira.</p>
+                  </div>
+                </div>
+                <button type="button" class="button button-primary plan-action-btn" (click)="toggleFormOrcamento()">
+                  <span class="btn-icon">{{ formOrcamentoAberto() ? '✕' : '＋' }}</span>
+                  {{ formOrcamentoAberto() ? 'Fechar formulário' : 'Novo Orçamento' }}
+                </button>
+              </div>
+
+              <!-- Collapsible New Budget Form -->
+              @if (formOrcamentoAberto()) {
+                <div class="plan-expandable-form">
+                  <div class="form-title">Definir Novo Teto de Orçamento</div>
+                  <div class="category-suggestions">
+                    <span class="suggestions-label">Sugestões rápidas:</span>
+                    <div class="suggestions-chips">
+                      @for (sug of sugestoesCategorias; track sug) {
+                        <button type="button" class="chip-btn" (click)="selecionarSugestaoCategoria(sug)">{{ sug }}</button>
+                      }
+                    </div>
+                  </div>
+                  <form (ngSubmit)="criarOrcamento()" class="plan-inline-form">
+                    <div class="plan-form-inputs">
+                      <div class="form-field">
+                        <label>Categoria</label>
+                        <input aria-label="Categoria" placeholder="Ex.: Alimentação, Moradia…" [ngModel]="categoriaOrcamento()" (ngModelChange)="categoriaOrcamento.set($event)" name="categoriaOrcamento" required maxlength="100" />
+                      </div>
+                      <div class="form-field">
+                        <label>Limite Mensal (R$)</label>
+                        <input aria-label="Limite mensal" type="number" min="0.01" step="0.01" placeholder="Ex.: 800,00" [ngModel]="limiteOrcamento()" (ngModelChange)="limiteOrcamento.set($event)" name="limiteOrcamento" required />
+                      </div>
+                    </div>
+                    <div class="form-actions-row">
+                      <button class="button button-quiet" type="button" (click)="formOrcamentoAberto.set(false)">Cancelar</button>
+                      <button class="button button-primary" type="submit">Salvar Orçamento</button>
+                    </div>
+                  </form>
+                </div>
+              }
+
+              <!-- Budget Cards List -->
+              @if (orcamentos().length === 0) {
+                <div class="plan-empty-state">
+                  <span class="empty-icon">📊</span>
+                  <h4>Nenhum orçamento cadastrado para este mês</h4>
+                  <p>Defina limites por categoria para evitar surpresas no fim do mês.</p>
+                  <button type="button" class="button button-secondary" (click)="formOrcamentoAberto.set(true)">+ Definir Primeiro Orçamento</button>
+                </div>
+              } @else {
+                <div class="budget-cards-grid">
+                  @for (item of orcamentos(); track item.id) {
+                    <div class="budget-card" [class.card-danger]="item.percentualUsado >= 100" [class.card-warning]="item.percentualUsado >= 80 && item.percentualUsado < 100">
+                      <div class="budget-card-header">
+                        <div class="budget-cat-tag">
+                          <span class="cat-dot"></span>
+                          <strong>{{ item.categoria }}</strong>
+                        </div>
+                        <div class="budget-header-actions">
+                          @if (item.percentualUsado >= 100) {
+                            <span class="budget-tag tag-danger">Estourado</span>
+                          } @else if (item.percentualUsado >= 80) {
+                            <span class="budget-tag tag-warning">Atenção</span>
+                          } @else {
+                            <span class="budget-tag tag-normal">Normal</span>
+                          }
+                          <button type="button" class="icon-delete-btn" title="Excluir orçamento" (click)="excluirOrcamento(item)">×</button>
+                        </div>
+                      </div>
+
+                      <div class="budget-amounts">
+                        <div>
+                          <span class="amount-lbl">Gasto no mês</span>
+                          <span class="amount-val">{{ formatarMoeda(item.gastoNoMes) }}</span>
+                        </div>
+                        <div class="text-right">
+                          <span class="amount-lbl">Limite mensal</span>
+                          <span class="amount-val-limit">{{ formatarMoeda(item.limiteMensal) }}</span>
+                        </div>
+                      </div>
+
+                      <div class="budget-progress-track">
+                        <div class="budget-progress-fill"
+                             [class.fill-danger]="item.percentualUsado >= 100"
+                             [class.fill-warning]="item.percentualUsado >= 80 && item.percentualUsado < 100"
+                             [class.fill-safe]="item.percentualUsado < 80"
+                             [style.width.%]="Math.min(item.percentualUsado, 100)"></div>
+                      </div>
+
+                      <div class="budget-card-footer">
+                        <span class="percent-label">{{ item.percentualUsado }}% utilizado</span>
+                        @if (item.gastoNoMes > item.limiteMensal) {
+                          <span class="footer-diff text-negative">Excedido em {{ formatarMoeda(item.gastoNoMes - item.limiteMensal) }}</span>
+                        } @else {
+                          <span class="footer-diff text-positive">Restam {{ formatarMoeda(item.limiteMensal - item.gastoNoMes) }}</span>
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </section>
+          }
+
+          <!-- Section 2: Contas Recorrentes -->
+          @if (abaPlanejamento() === 'todos' || abaPlanejamento() === 'recorrencias') {
+            <section class="plan-section-card">
+              <div class="plan-section-header">
+                <div class="section-title-wrap">
+                  <span class="section-icon">🔄</span>
+                  <div>
+                    <h3>Contas e Despesas Recorrentes</h3>
+                    <p>Contas fixas, boletos e assinaturas. Ao pagar, o vencimento avança 1 mês e vira transação.</p>
+                  </div>
+                </div>
+                <button type="button" class="button button-primary plan-action-btn" (click)="toggleFormRecorrencia()">
+                  <span class="btn-icon">{{ formRecorrenciaAberto() ? '✕' : '＋' }}</span>
+                  {{ formRecorrenciaAberto() ? 'Fechar formulário' : 'Nova Conta' }}
+                </button>
+              </div>
+
+              <!-- Collapsible New Recurrence Form -->
+              @if (formRecorrenciaAberto()) {
+                <div class="plan-expandable-form">
+                  <div class="form-title">Cadastrar Conta Recorrente</div>
+                  <form (ngSubmit)="criarRecorrencia()" class="plan-inline-form">
+                    <div class="plan-form-inputs-grid4">
+                      <div class="form-field">
+                        <label>Descrição</label>
+                        <input aria-label="Descrição da conta" placeholder="Ex.: Internet, Aluguel…" [(ngModel)]="formularioRecorrencia.descricao" name="recDescricao" required maxlength="200" />
+                      </div>
+                      <div class="form-field">
+                        <label>Categoria</label>
+                        <input aria-label="Categoria da conta" placeholder="Ex.: Moradia, Assinaturas…" [(ngModel)]="formularioRecorrencia.categoria" name="recCategoria" required maxlength="100" />
+                      </div>
+                      <div class="form-field">
+                        <label>Valor (R$)</label>
+                        <input aria-label="Valor da conta" type="number" min="0.01" step="0.01" placeholder="Ex.: 120,00" [(ngModel)]="formularioRecorrencia.valor" name="recValor" required />
+                      </div>
+                      <div class="form-field">
+                        <label>Próximo Vencimento</label>
+                        <input aria-label="Próximo vencimento" type="date" [(ngModel)]="formularioRecorrencia.proximoVencimento" name="recData" required />
+                      </div>
+                    </div>
+                    <div class="form-actions-row">
+                      <button class="button button-quiet" type="button" (click)="formRecorrenciaAberto.set(false)">Cancelar</button>
+                      <button class="button button-primary" type="submit">Cadastrar Conta</button>
+                    </div>
+                  </form>
+                </div>
+              }
+
+              <!-- Recurrence List -->
+              @if (recorrencias().length === 0) {
+                <div class="plan-empty-state">
+                  <span class="empty-icon">🔄</span>
+                  <h4>Nenhuma conta recorrente cadastrada</h4>
+                  <p>Cadastre suas contas periódicas para nunca mais esquecer um vencimento.</p>
+                  <button type="button" class="button button-secondary" (click)="formRecorrenciaAberto.set(true)">+ Cadastrar Primeira Conta</button>
+                </div>
+              } @else {
+                <div class="recurrence-list">
+                  @for (item of recorrenciasOrdenadas(); track item.id) {
+                    <div class="recurrence-card">
+                      <div class="rec-due-column">
+                        <span class="rec-status-tag {{ statusVencimento(item.proximoVencimento).classe }}">
+                          {{ statusVencimento(item.proximoVencimento).texto }}
+                        </span>
+                        <span class="rec-date-sub">{{ formatarData(item.proximoVencimento) }}</span>
+                      </div>
+                      <div class="rec-info-column">
+                        <h4 class="rec-title">{{ item.descricao }}</h4>
+                        <span class="rec-cat-badge">{{ item.categoria }}</span>
+                      </div>
+                      <div class="rec-value-column">
+                        <span class="rec-val">{{ formatarMoeda(item.valor) }}</span>
+                      </div>
+                      <div class="rec-actions-column">
+                        <button class="button button-secondary rec-pay-btn" type="button" (click)="pagarRecorrencia(item)" title="Registrar como despesa e avançar vencimento em 1 mês">
+                          <span class="btn-icon">✓</span> Pagar e Renovar
+                        </button>
+                        <button class="icon-delete-btn" type="button" title="Excluir conta" (click)="excluirRecorrencia(item)">×</button>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </section>
+          }
+
+          <!-- Section 3: Metas de Economia -->
+          @if (abaPlanejamento() === 'todos' || abaPlanejamento() === 'metas') {
+            <section class="plan-section-card">
+              <div class="plan-section-header">
+                <div class="section-title-wrap">
+                  <span class="section-icon">🎯</span>
+                  <div>
+                    <h3>Metas de Economia e Sonhos</h3>
+                    <p>Defina objetivos de curto, médio e longo prazo e registre aportes.</p>
+                  </div>
+                </div>
+                <button type="button" class="button button-primary plan-action-btn" (click)="toggleFormMeta()">
+                  <span class="btn-icon">{{ formMetaAberto() ? '✕' : '＋' }}</span>
+                  {{ formMetaAberto() ? 'Fechar formulário' : 'Nova Meta' }}
+                </button>
+              </div>
+
+              <!-- Collapsible New Goal Form -->
+              @if (formMetaAberto()) {
+                <div class="plan-expandable-form">
+                  <div class="form-title">Criar Nova Meta de Economia</div>
+                  <form (ngSubmit)="criarMeta()" class="plan-inline-form">
+                    <div class="plan-form-inputs-grid3">
+                      <div class="form-field">
+                        <label>Nome do Objetivo</label>
+                        <input aria-label="Nome da meta" placeholder="Ex.: Reserva de Emergência, Viagem…" [(ngModel)]="formularioMeta.nome" name="metaNome" required maxlength="120" />
+                      </div>
+                      <div class="form-field">
+                        <label>Valor-Alvo (R$)</label>
+                        <input aria-label="Valor alvo" type="number" min="0.01" step="0.01" placeholder="Ex.: 5000,00" [(ngModel)]="formularioMeta.valorAlvo" name="metaValor" required />
+                      </div>
+                      <div class="form-field">
+                        <label>Prazo Estimado (opcional)</label>
+                        <input aria-label="Prazo da meta" type="date" [(ngModel)]="formularioMeta.prazo" name="metaPrazo" />
+                      </div>
+                    </div>
+                    <div class="form-actions-row">
+                      <button class="button button-quiet" type="button" (click)="formMetaAberto.set(false)">Cancelar</button>
+                      <button class="button button-primary" type="submit">Criar Meta</button>
+                    </div>
+                  </form>
+                </div>
+              }
+
+              <!-- Goals Grid -->
+              @if (metas().length === 0) {
+                <div class="plan-empty-state">
+                  <span class="empty-icon">🎯</span>
+                  <h4>Nenhuma meta criada ainda</h4>
+                  <p>Estabeleça um objetivo de economia para impulsionar suas conquistas financeiras.</p>
+                  <button type="button" class="button button-secondary" (click)="formMetaAberto.set(true)">+ Criar Primeira Meta</button>
+                </div>
+              } @else {
+                <div class="goals-cards-grid">
+                  @for (meta of metas(); track meta.id) {
+                    <div class="goal-card" [class.goal-completed]="meta.valorGuardado >= meta.valorAlvo">
+                      <div class="goal-card-header">
+                        <div class="goal-title-wrap">
+                          <span class="goal-badge-icon">{{ meta.valorGuardado >= meta.valorAlvo ? '🏆' : '🎯' }}</span>
+                          <strong>{{ meta.nome }}</strong>
+                        </div>
+                        <div class="goal-header-right">
+                          @if (meta.valorGuardado >= meta.valorAlvo) {
+                            <span class="goal-tag-achieved">Concluída! 🎉</span>
+                          }
+                          <button type="button" class="icon-delete-btn" title="Excluir meta" (click)="excluirMeta(meta)">×</button>
+                        </div>
+                      </div>
+
+                      <div class="goal-amounts-row">
+                        <div>
+                          <span class="goal-lbl">Guardado</span>
+                          <span class="goal-val-saved">{{ formatarMoeda(meta.valorGuardado) }}</span>
+                        </div>
+                        <div class="text-right">
+                          <span class="goal-lbl">Alvo</span>
+                          <span class="goal-val-target">{{ formatarMoeda(meta.valorAlvo) }}</span>
+                        </div>
+                      </div>
+
+                      <div class="goal-progress-wrap">
+                        <div class="goal-progress-bar">
+                          <div class="goal-progress-fill" [style.width.%]="percentualMeta(meta)"></div>
+                        </div>
+                        <span class="goal-percent-text">{{ percentualMeta(meta) }}%</span>
+                      </div>
+
+                      <div class="goal-card-meta-info">
+                        @if (meta.prazo) {
+                          <span class="meta-prazo-tag">Prazo: {{ formatarData(meta.prazo) }}</span>
+                        }
+                        @if (sugestaoMensalMeta(meta); as sugestao) {
+                          <span class="meta-sugestao-tag">{{ sugestao }}</span>
+                        }
+                      </div>
+
+                      <div class="goal-card-footer">
+                        @if (meta.valorGuardado < meta.valorAlvo) {
+                          <button type="button" class="button button-primary goal-deposit-btn" (click)="abrirModalDeposito(meta)">
+                            <span class="btn-icon">＋</span> Fazer Aporte
+                          </button>
+                        } @else {
+                          <span class="goal-finished-note">Objetivo alcançado! Parabéns!</span>
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </section>
+          }
+        </section>
+      }
+
+      @if (pagina() === 'relatorios') {
+        <section class="feature-panel report-panel">
+          <div class="report-heading">
+            <div>
+              <span class="eyebrow">ANÁLISE FINANCEIRA</span>
+              <h2>{{ mesFormatadoLongo(mesSelecionado()) }}</h2>
+              <p>Visão estratégica e detalhada das suas movimentações e padrões financeiros.</p>
+            </div>
+            <div class="report-heading-controls">
+              <div class="month-stepper">
+                <button type="button" class="month-step-btn" (click)="mesAnterior()" title="Mês anterior">‹</button>
+                <input type="month" [ngModel]="mesSelecionado()" (ngModelChange)="mudarMes($event)" class="month-input" />
+                <button type="button" class="month-step-btn" (click)="proximoMes()" title="Próximo mês">›</button>
+                <button type="button" class="month-now-btn" (click)="irParaMesAtual()" title="Ir para o mês atual">Hoje</button>
+              </div>
+              <div class="report-actions">
+                <button class="button button-secondary" type="button" (click)="exportarCsv()">
+                  <span class="btn-icon">↓</span> Exportar CSV
+                </button>
+                <button class="button button-secondary" type="button" (click)="imprimirRelatorio()">
+                  <span class="btn-icon">⎙</span> Imprimir / PDF
+                </button>
+              </div>
+            </div>
+          </div>
+
+          @if (relatorio(); as r) {
+            <!-- KPIs Principais -->
+            <div class="report-kpi-grid">
+              <article class="report-kpi-card">
+                <div class="kpi-header">
+                  <small>RECEITAS TOTAIS</small>
+                  <span class="kpi-tag kpi-tag-income">Entradas</span>
+                </div>
+                <strong class="report-income">{{ formatarMoeda(r.receitas) }}</strong>
+                <span class="kpi-hint">Total recebido no mês</span>
+              </article>
+
+              <article class="report-kpi-card">
+                <div class="kpi-header">
+                  <small>DESPESAS TOTAIS</small>
+                  <span class="kpi-tag kpi-tag-expense">Saídas</span>
+                </div>
+                <strong class="report-expense">{{ formatarMoeda(r.despesas) }}</strong>
+                <span class="kpi-hint">{{ r.receitas > 0 ? (r.despesas / r.receitas * 100).toFixed(1) + '% da receita gasta' : 'Total gasto no mês' }}</span>
+              </article>
+
+              <article class="report-kpi-card">
+                <div class="kpi-header">
+                  <small>SALDO LÍQUIDO</small>
+                  <span class="kpi-tag" [class.kpi-tag-income]="r.saldo >= 0" [class.kpi-tag-expense]="r.saldo < 0">
+                    {{ r.saldo >= 0 ? 'Superávit' : 'Déficit' }}
+                  </span>
+                </div>
+                <strong [class.report-income]="r.saldo >= 0" [class.report-expense]="r.saldo < 0">{{ formatarMoeda(r.saldo) }}</strong>
+                <span class="kpi-hint">{{ r.saldo >= 0 ? 'Economia gerada no mês' : 'Gastos excederam receitas' }}</span>
+              </article>
+
+              <article class="report-kpi-card">
+                <div class="kpi-header">
+                  <small>TAXA DE POUPANÇA</small>
+                  <span class="kpi-tag kpi-tag-neutral">{{ taxaPoupanca() }}%</span>
+                </div>
+                <strong class="kpi-metric">{{ taxaPoupanca() }}%</strong>
+                <div class="kpi-progress"><i [style.width.%]="Math.max(0, Math.min(100, taxaPoupanca()))"></i></div>
+                <span class="kpi-hint">Percentual guardado da renda</span>
+              </article>
+            </div>
+
+            <!-- Destaque do Fluxo de Caixa -->
+            <div class="flow-insight-card">
+              <div class="flow-insight-copy">
+                <strong>Composição do Fluxo Financeiro</strong>
+                @if (maiorDespesa(); as top) {
+                  <p>
+                    Maior categoria de gasto: <em>{{ top.categoria }}</em> representando <strong>{{ formatarMoeda(top.despesas) }}</strong> ({{ top.percentual.toFixed(1) }}% de todas as despesas).
+                  </p>
+                } @else {
+                  <p>Sem despesas registradas para este mês.</p>
+                }
+              </div>
+              <div class="flow-bar-container">
+                <div class="flow-bar">
+                  @if (r.receitas > 0) {
+                    <div class="flow-segment flow-expense" [style.width.%]="Math.min(100, (r.despesas / r.receitas) * 100)" title="Despesas"></div>
+                    @if (r.saldo > 0) {
+                      <div class="flow-segment flow-saved" [style.width.%]="(r.saldo / r.receitas) * 100" title="Economia"></div>
+                    }
+                  } @else {
+                    <div class="flow-segment flow-expense" style="width: 100%" title="Despesas"></div>
+                  }
+                </div>
+                <div class="flow-legend">
+                  <span><i class="legend-dot dot-expense"></i> Despesas ({{ r.receitas > 0 ? (r.despesas / r.receitas * 100).toFixed(0) : 100 }}%)</span>
+                  @if (r.saldo > 0) {
+                    <span><i class="legend-dot dot-income"></i> Saldo Preservado ({{ (r.saldo / (r.receitas || 1) * 100).toFixed(0) }}%)</span>
+                  }
+                </div>
+              </div>
+            </div>
+
+            <!-- Gráficos Principais: Histórico + Categorias -->
+            <div class="charts-dashboard-grid">
+              <!-- Gráfico 1: Evolução Histórica (Barras + Linha) -->
+              <section class="chart-card">
+                <div class="chart-card-head">
+                  <div>
+                    <h3>Evolução dos Últimos 6 Meses</h3>
+                    <p>Comparativo mensal entre entradas, saídas e a tendência do saldo.</p>
+                  </div>
+                  <div class="chart-legend-top">
+                    <span><i class="legend-dot dot-income"></i> Receitas</span>
+                    <span><i class="legend-dot dot-expense"></i> Despesas</span>
+                    <span><i class="legend-line"></i> Saldo</span>
+                  </div>
+                </div>
+
+                <div class="chart-body">
+                  @let hist = historicoAnalise();
+                  <div class="svg-chart-wrapper">
+                    <svg viewBox="0 0 500 180" class="svg-chart" preserveAspectRatio="none">
+                      <defs>
+                        <linearGradient id="gradRec" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#3b9b6e" />
+                          <stop offset="100%" stop-color="#24754f" />
+                        </linearGradient>
+                        <linearGradient id="gradDesp" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#f08873" />
+                          <stop offset="100%" stop-color="#d65742" />
+                        </linearGradient>
+                      </defs>
+
+                      <!-- Linhas de Grade Y -->
+                      <line x1="0" y1="25" x2="500" y2="25" stroke="#edf1ed" stroke-dasharray="3 3" />
+                      <line x1="0" y1="85" x2="500" y2="85" stroke="#edf1ed" stroke-dasharray="3 3" />
+                      <line x1="0" y1="150" x2="500" y2="150" stroke="#e0e6e1" />
+
+                      <!-- Linha de Saldo -->
+                      @if (hist.pontosLinha) {
+                        <polyline [attr.points]="hist.pontosLinha" fill="none" stroke="#228965" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+                      }
+
+                      <!-- Colunas e Barras de cada mês -->
+                      @for (col of hist.itens; track col.mes) {
+                        <!-- Área de clique do mês -->
+                        <rect [attr.x]="col.cx - 36" y="10" width="72" height="150" fill="transparent" class="col-hover-area" (click)="mudarMes(col.mes)" />
+
+                        <!-- Destaque se for o mês selecionado -->
+                        @if (col.isAtual) {
+                          <rect [attr.x]="col.cx - 28" y="15" width="56" height="135" rx="8" fill="#eaf4ee" opacity="0.6" />
+                        }
+
+                        <!-- Barra Receita -->
+                        <rect [attr.x]="col.cx - 16" [attr.y]="col.yRec" width="13" [attr.height]="col.altRec" rx="3" fill="url(#gradRec)" />
+
+                        <!-- Barra Despesa -->
+                        <rect [attr.x]="col.cx + 2" [attr.y]="col.yDesp" width="13" [attr.height]="col.altDesp" rx="3" fill="url(#gradDesp)" />
+
+                        <!-- Ponto do Saldo -->
+                        <circle [attr.cx]="col.cx" [attr.cy]="col.ySaldo" r="4.5" fill="#ffffff" stroke="#228965" stroke-width="2.5" />
+                      }
+                    </svg>
+
+                    <!-- Eixo X com os Meses clicáveis -->
+                    <div class="chart-x-axis">
+                      @for (col of hist.itens; track col.mes) {
+                        <button type="button" class="axis-month-btn" [class.month-active]="col.isAtual" (click)="mudarMes(col.mes)" [title]="'Ver ' + col.mes + ': ' + formatarMoeda(col.receitas) + ' recebidos, ' + formatarMoeda(col.despesas) + ' gastos'">
+                          <span>{{ mesLegivel(col.mes) }}</span>
+                          @if (col.isAtual) { <i class="active-dot"></i> }
+                        </button>
+                      }
+                    </div>
+                  </div>
+
+                  <div class="chart-footer-stat">
+                    <span>Média mensal de gastos: <strong>{{ formatarMoeda(hist.mediaDespesas) }}</strong></span>
+                    <span>Média mensal de receitas: <strong>{{ formatarMoeda(hist.mediaReceitas) }}</strong></span>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Gráfico 2: Distribuição por Categoria (Donut + Barras de Proporção) -->
+              <section class="chart-card">
+                <div class="chart-card-head">
+                  <div>
+                    <h3>Despesas por Categoria</h3>
+                    <p>Distribuição percentual e divisão dos custos deste mês.</p>
+                  </div>
+                </div>
+
+                @if (!categoriasAnalise().length || r.despesas === 0) {
+                  <p class="feature-empty">Sem despesas registradas para este mês.</p>
+                } @else {
+                  <div class="donut-and-list">
+                    <!-- Donut SVG -->
+                    <div class="donut-container">
+                      <svg viewBox="0 0 200 200" class="donut-svg">
+                        <!-- Círculo base de fundo -->
+                        <circle cx="100" cy="100" r="70" fill="transparent" stroke="#f0f4f1" stroke-width="22" />
+
+                        <!-- Fatias de cada categoria -->
+                        <g transform="rotate(-90 100 100)">
+                          @for (cat of categoriasAnalise(); track cat.categoria) {
+                            @if (cat.despesas > 0) {
+                              <circle
+                                cx="100" cy="100" r="70"
+                                fill="transparent"
+                                [attr.stroke]="cat.cor"
+                                stroke-width="22"
+                                [attr.stroke-dasharray]="cat.dasharray"
+                                [attr.stroke-dashoffset]="cat.dashoffset"
+                                class="donut-slice"
+                                [class.donut-slice-active]="categoriaHover() === cat.categoria"
+                                (mouseenter)="categoriaHover.set(cat.categoria)"
+                                (mouseleave)="categoriaHover.set(null)"
+                              />
+                            }
+                          }
+                        </g>
+
+                        <!-- Informações Centrais do Donut -->
+                        <text x="100" y="86" text-anchor="middle" class="donut-center-label">
+                          {{ categoriaHoverItem() ? categoriaHoverItem()!.categoria : 'TOTAL GASTO' }}
+                        </text>
+                        <text x="100" y="108" text-anchor="middle" class="donut-center-val">
+                          {{ formatarMoeda(categoriaHoverItem() ? categoriaHoverItem()!.despesas : r.despesas) }}
+                        </text>
+                        <text x="100" y="125" text-anchor="middle" class="donut-center-sub">
+                          {{ categoriaHoverItem() ? categoriaHoverItem()!.percDespesa.toFixed(1) + '% das despesas' : (categoriasComDespesaCount() + ' categorias com despesa') }}
+                        </text>
+                      </svg>
+                    </div>
+
+                    <!-- Lista de Categorias com Barras Proporcionais -->
+                    <div class="category-bars-list">
+                      @for (cat of categoriasAnalise(); track cat.categoria) {
+                        @if (cat.despesas > 0) {
+                          <div
+                            class="cat-bar-item"
+                            [class.cat-active]="categoriaHover() === cat.categoria"
+                            (mouseenter)="categoriaHover.set(cat.categoria)"
+                            (mouseleave)="categoriaHover.set(null)"
+                          >
+                            <div class="cat-bar-info">
+                              <span class="cat-name"><i class="cat-swatch" [style.background]="cat.cor"></i>{{ cat.categoria }}</span>
+                              <span class="cat-values"><strong>{{ formatarMoeda(cat.despesas) }}</strong> <small>({{ cat.percDespesa.toFixed(1) }}%)</small></span>
+                            </div>
+                            <div class="cat-progress-track">
+                              <div class="cat-progress-fill" [style.width.%]="cat.percDespesa" [style.background]="cat.cor"></div>
+                            </div>
+                          </div>
+                        }
+                      }
+                    </div>
+                  </div>
+                }
+              </section>
+            </div>
+
+            <!-- Tabela Analítica Detalhada -->
+            <div class="report-table-section">
+              <div class="table-section-head">
+                <h3>Detalhamento por Categoria</h3>
+                <small>Balanço consolidado de receitas e despesas por grupo</small>
+              </div>
+
+              @if (!r.categorias.length) {
+                <p class="feature-empty">Nenhuma movimentação encontrada para o mês selecionado.</p>
+              } @else {
+                <div class="report-table-responsive">
+                  <table class="report-data-table">
+                    <thead>
+                      <tr>
+                        <th>Categoria</th>
+                        <th class="text-right">Receitas</th>
+                        <th class="text-right">Despesas</th>
+                        <th class="text-right">Saldo</th>
+                        <th class="text-center">Participação</th>
+                        <th class="text-center">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (item of categoriasAnalise(); track item.categoria) {
+                        <tr [class.row-hovered]="categoriaHover() === item.categoria" (mouseenter)="categoriaHover.set(item.categoria)" (mouseleave)="categoriaHover.set(null)">
+                          <td>
+                            <div class="table-cat-cell">
+                              <i class="cat-swatch" [style.background]="item.cor"></i>
+                              <strong>{{ item.categoria }}</strong>
+                            </div>
+                          </td>
+                          <td class="text-right report-income">
+                            {{ item.receitas > 0 ? formatarMoeda(item.receitas) : '—' }}
+                          </td>
+                          <td class="text-right report-expense">
+                            {{ item.despesas > 0 ? formatarMoeda(item.despesas) : '—' }}
+                          </td>
+                          <td class="text-right font-bold" [class.report-income]="item.saldo >= 0" [class.report-expense]="item.saldo < 0">
+                            {{ formatarMoeda(item.saldo) }}
+                          </td>
+                          <td class="text-center">
+                            @if (item.despesas > 0) {
+                              <span class="table-share-pill">{{ item.percDespesa.toFixed(1) }}%</span>
+                            } @else {
+                              <span class="table-share-pill">—</span>
+                            }
+                          </td>
+                          <td class="text-center">
+                            @if (item.saldo > 0) {
+                              <span class="status-badge status-positive">Superávit</span>
+                            } @else if (item.saldo < 0) {
+                              <span class="status-badge status-negative">Despesa</span>
+                            } @else {
+                              <span class="status-badge status-neutral">Neutro</span>
+                            }
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+          }
+        </section>
+      }
+
+    </main>
+  </div>
+  </div>
+}
+
+@if (modalAberto()) {
+  <div class="modal-backdrop" (click)="fecharModal()" (keydown.escape)="fecharModal()">
+    <section class="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" (click)="$event.stopPropagation()">
+      <div class="modal-heading"><div><span class="eyebrow">{{ editandoId() ? 'ATUALIZE OS DETALHES' : 'NOVO REGISTRO' }}</span><h2 id="modal-title">{{ editandoId() ? 'Editar transação' : 'Adicionar transação' }}</h2></div><button class="modal-close" type="button" aria-label="Fechar" (click)="fecharModal()">×</button></div>
+      <form class="transaction-form" (ngSubmit)="salvarTransacao()">
+        <label for="descricao">Descrição</label><input #campoDescricao id="descricao" name="descricao" [(ngModel)]="formulario.descricao" required maxlength="200" placeholder="Ex.: Mercado, salário…" />
+        <div class="form-two-columns"><div><label for="tipo">Tipo</label><select id="tipo" name="tipo" [(ngModel)]="formulario.tipo"><option value="Despesa">Saída</option><option value="Receita">Entrada</option></select></div><div><label for="valor">Valor</label><div class="currency-input"><span>R$</span><input id="valor" name="valor" type="number" min="0.01" step="0.01" [(ngModel)]="formulario.valor" required placeholder="0,00" /></div></div></div>
+        <div class="form-two-columns"><div><label for="categoria">Categoria <span class="optional-label">opcional</span></label><input id="categoria" name="categoria" [(ngModel)]="formulario.categoria" maxlength="100" placeholder="Ex.: Casa" /></div><div><label for="data">Data</label><input id="data" name="data" type="date" [(ngModel)]="formulario.data" required /></div></div>
+        @if (mensagemErro()) { <div class="alert alert-error" role="alert">{{ mensagemErro() }}</div> }
+        <div class="modal-actions"><button class="button button-quiet" type="button" (click)="fecharModal()">Cancelar</button><button class="button button-primary" type="submit" [disabled]="enviando()">{{ enviando() ? 'Salvando…' : editandoId() ? 'Salvar alterações' : 'Adicionar registro' }}</button></div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (metaSelecionadaParaDeposito(); as meta) {
+  <div class="modal-backdrop" (click)="fecharModalDeposito()" (keydown.escape)="fecharModalDeposito()">
+    <section class="transaction-modal plan-deposit-modal" role="dialog" aria-modal="true" aria-labelledby="deposit-modal-title" (click)="$event.stopPropagation()">
+      <div class="modal-heading">
+        <div>
+          <span class="eyebrow">APORTE DE ECONOMIA</span>
+          <h2 id="deposit-modal-title">{{ meta.nome }}</h2>
+        </div>
+        <button class="modal-close" type="button" aria-label="Fechar" (click)="fecharModalDeposito()">×</button>
+      </div>
+
+      <div class="deposit-modal-body">
+        <div class="deposit-goal-summary">
+          <div class="summary-line">
+            <span>Progresso atual:</span>
+            <strong>{{ formatarMoeda(meta.valorGuardado) }} / {{ formatarMoeda(meta.valorAlvo) }} ({{ percentualMeta(meta) }}%)</strong>
+          </div>
+          <div class="plan-progress-bar">
+            <div class="plan-progress-fill fill-goals" [style.width.%]="percentualMeta(meta)"></div>
+          </div>
+        </div>
+
+        <div class="deposit-quick-chips">
+          <span class="quick-chip-label">Aporte rápido:</span>
+          <div class="chips-row">
+            <button type="button" class="deposit-chip-btn" (click)="adicionarValorAoDeposito(50)">+ R$ 50</button>
+            <button type="button" class="deposit-chip-btn" (click)="adicionarValorAoDeposito(100)">+ R$ 100</button>
+            <button type="button" class="deposit-chip-btn" (click)="adicionarValorAoDeposito(250)">+ R$ 250</button>
+            <button type="button" class="deposit-chip-btn" (click)="adicionarValorAoDeposito(500)">+ R$ 500</button>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="depositoValor">Valor do depósito (R$)</label>
+          <div class="currency-input">
+            <span>R$</span>
+            <input id="depositoValor" type="number" min="0.01" step="0.01" placeholder="0,00" [ngModel]="valorDepositoRapido()" (ngModelChange)="valorDepositoRapido.set($event)" />
+          </div>
+        </div>
+
+        @if (mensagemErro()) { <div class="alert alert-error" role="alert">{{ mensagemErro() }}</div> }
+
+        <div class="modal-actions">
+          <button class="button button-quiet" type="button" (click)="fecharModalDeposito()">Cancelar</button>
+          <button class="button button-primary" type="button" (click)="confirmarDepositoModal()" [disabled]="!valorDepositoRapido() || valorDepositoRapido()! <= 0">
+            Confirmar Depósito
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+}

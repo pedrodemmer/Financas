@@ -1,0 +1,263 @@
+<section class="overview-grid" aria-label="Resumo financeiro">
+  @let resumo = totais();
+
+  <article class="overview-card overview-transactions" aria-labelledby="overview-transactions-title">
+    <div class="card-heading">
+      <h2 id="overview-transactions-title">Transações recentes</h2>
+      <button class="card-link" type="button" aria-label="Ver todas as transações" title="Ver todas as transações" (click)="abrirTransacoes.emit()">
+        <app-icon nome="arrow" />
+      </button>
+    </div>
+    @if (recentes().length) {
+      <ul class="compact-list">
+        @for (item of recentes(); track item.id) {
+          <li class="compact-row">
+            <span class="item-icon" [class.badge-mint]="item.tipo === 'Receita'" aria-hidden="true">
+              <app-icon [nome]="item.tipo === 'Receita' ? 'income' : 'expense'" />
+            </span>
+            <span class="item-copy">
+              <strong [title]="item.descricao">{{ item.descricao }}</strong>
+              <small [title]="item.categoria || ''">{{ item.categoria || 'Sem categoria' }}</small>
+            </span>
+            <strong class="item-amount" [class.positive-amount]="item.tipo === 'Receita'">
+              {{ item.tipo === 'Receita' ? '+' : '−' }} {{ moeda(item.valor) }}
+            </strong>
+          </li>
+        }
+      </ul>
+    } @else {
+      <div class="card-empty">
+        <span class="item-icon badge-lavender"><app-icon nome="transactions" /></span>
+        @if (carregando()) {
+          <p role="status">Carregando transações…</p>
+        } @else {
+          <p>Nenhuma transação registrada.</p>
+          <button class="inline-action" type="button" (click)="novaTransacao.emit()">Adicionar transação</button>
+        }
+      </div>
+    }
+  </article>
+
+  <article class="overview-card overview-cashflow" aria-labelledby="overview-cashflow-title">
+    <div class="card-heading">
+      <h2 id="overview-cashflow-title">Fluxo de caixa</h2>
+      <button class="card-link" type="button" aria-label="Abrir relatórios de fluxo de caixa" title="Abrir relatórios" (click)="abrirRelatorios.emit()">
+        <app-icon nome="arrow" />
+      </button>
+    </div>
+    <dl class="cashflow-totals">
+      <div class="cashflow-metric">
+        <dt><span class="item-icon badge-mint"><app-icon nome="income" /></span>Entradas totais</dt>
+        <dd>{{ moeda(resumo.receitas) }}</dd>
+      </div>
+      <div class="cashflow-metric">
+        <dt><span class="item-icon badge-coral"><app-icon nome="expense" /></span>Saídas totais</dt>
+        <dd>{{ moeda(resumo.despesas) }}</dd>
+      </div>
+    </dl>
+    @if (fluxoMensal(); as fluxo) {
+      <figure class="cashflow-figure">
+        <figcaption>Saldo mensal</figcaption>
+        <svg class="cashflow-chart" viewBox="0 0 300 74" preserveAspectRatio="none" aria-label="Histórico de saldos mensais" role="img">
+          <path class="chart-guide" d="M0 23h300M0 48h300" />
+          <polygon class="chart-area" [attr.points]="fluxo.area" />
+          <polyline class="chart-line" [attr.points]="fluxo.linha" />
+          @for (ponto of fluxo.pontos; track $index) {
+            <circle class="chart-point" [attr.cx]="ponto.x" [attr.cy]="ponto.y" r="2.6">
+              <title>{{ ponto.mes }} · {{ moeda(ponto.saldo) }}</title>
+            </circle>
+          }
+        </svg>
+        <div class="chart-months" aria-label="Saldos por mês" role="list">
+          @for (ponto of fluxo.pontos; track $index) {
+            <span role="listitem" [title]="moeda(ponto.saldo)">{{ ponto.mes }}<span class="sr-only">, {{ moeda(ponto.saldo) }}</span></span>
+          }
+        </div>
+      </figure>
+    } @else {
+      <p class="chart-placeholder">Sem histórico de saldo no período.</p>
+    }
+  </article>
+
+  <article class="overview-card overview-calendar" aria-labelledby="overview-calendar-title">
+    <div class="card-heading">
+      <h2 id="overview-calendar-title">Agenda</h2>
+      <button class="card-link" type="button" aria-label="Ver vencimentos de contas recorrentes" title="Ver vencimentos" (click)="abrirPlanejamento.emit('recorrencias')">
+        <app-icon nome="arrow" />
+      </button>
+    </div>
+    <p class="calendar-month">{{ mesLegivel() }}</p>
+    <div class="calendar-grid">
+      @for (dia of diasSemana; track dia) {
+        <span class="calendar-weekday" aria-hidden="true">{{ dia }}</span>
+      }
+      @for (dia of calendario(); track dia.numero) {
+        @if (dia.data) {
+          <time
+            class="calendar-day"
+            [attr.datetime]="dia.data"
+            [attr.aria-current]="dia.hoje ? 'date' : null"
+            [class.calendar-today]="dia.hoje"
+            [class.calendar-due]="dia.vencimentos"
+            [attr.title]="dia.vencimentos"
+          >{{ dia.numero }}@if (dia.vencimentos) {<span class="sr-only">, vencimento de {{ dia.vencimentos }}</span>}</time>
+        } @else {
+          <span aria-hidden="true"></span>
+        }
+      }
+    </div>
+  </article>
+
+  <article class="overview-card overview-goals" aria-labelledby="overview-goals-title">
+    <div class="card-heading">
+      <h2 id="overview-goals-title">Metas de economia</h2>
+      <button class="card-link" type="button" aria-label="Abrir metas de economia" title="Abrir metas de economia" (click)="abrirPlanejamento.emit('metas')">
+        <app-icon nome="arrow" />
+      </button>
+    </div>
+    <div class="goal-target">
+      <span class="item-icon badge-lavender"><app-icon nome="target" /></span>
+      <div>
+        <small>{{ resumo.alvoMetas > 0 ? 'Valor total das metas' : 'Nenhuma meta cadastrada' }}</small>
+        <strong>{{ moeda(resumo.alvoMetas) }}</strong>
+      </div>
+    </div>
+    <div class="goal-savings">
+      <span class="item-icon"><app-icon nome="wallet" /></span>
+      <div>
+        <small>Total guardado</small>
+        <strong>{{ moeda(resumo.guardadoMetas) }}</strong>
+      </div>
+      @if (resumo.alvoMetas > 0) {
+        <span class="goal-percentage" [title]="resumo.percentualMetas + '% do valor total das metas'">{{ resumo.percentualMetas }}%</span>
+      }
+    </div>
+  </article>
+
+  <article class="overview-card overview-balance" aria-labelledby="overview-balance-title">
+    <div class="card-heading">
+      <h2 id="overview-balance-title">Saldo disponível</h2>
+      <button class="card-link" type="button" aria-label="Ver movimentações do saldo" title="Ver movimentações" (click)="abrirTransacoes.emit()">
+        <app-icon nome="arrow" />
+      </button>
+    </div>
+    <div class="balance-display">
+      <span class="balance-wallet"><app-icon nome="wallet" /></span>
+      <div>
+        <small>Saldo acumulado</small>
+        <strong>{{ moeda(resumo.saldo) }}</strong>
+      </div>
+    </div>
+  </article>
+
+  <article class="overview-card overview-budget" aria-labelledby="overview-budget-title">
+    <div class="card-heading">
+      <div>
+        <h2 id="overview-budget-title">Orçamento</h2>
+        <p class="card-period">{{ mesLegivel() }}</p>
+      </div>
+      <button class="card-link" type="button" aria-label="Abrir orçamentos mensais" title="Abrir orçamentos" (click)="abrirPlanejamento.emit('orcamentos')">
+        <app-icon nome="arrow" />
+      </button>
+    </div>
+    @if (orcamentos().length) {
+      <dl class="budget-totals">
+        <div><dt>Limite planejado</dt><dd>{{ moeda(resumo.limiteOrcamentos) }}</dd></div>
+        <div><dt>Usado no mês</dt><dd>{{ moeda(resumo.gastoOrcamentos) }}</dd></div>
+      </dl>
+      <div class="budget-utilization">
+        <span class="budget-meter" [class.over-budget]="resumo.percentualOrcamentos > 100" aria-hidden="true">
+          <i [style.width.%]="resumo.percentualOrcamentos"></i>
+        </span>
+        <small>{{ resumo.percentualOrcamentos }}% usado</small>
+      </div>
+      <ul class="compact-list budget-categories">
+        @for (item of orcamentos().slice(0, 3); track item.id) {
+          <li class="compact-row">
+            <span class="item-icon" aria-hidden="true">{{ item.categoria.slice(0, 1).toUpperCase() }}</span>
+            <span class="item-copy">
+              <strong [title]="item.categoria">{{ item.categoria }}</strong>
+              <small>Limite de {{ moeda(item.limiteMensal) }}</small>
+            </span>
+            <strong class="item-amount budget-amount" [class.over-budget]="item.percentualUsado > 100">{{ moeda(item.gastoNoMes) }}</strong>
+          </li>
+        }
+      </ul>
+    } @else {
+      <div class="card-empty">
+        <span class="item-icon badge-mint"><app-icon nome="planning" /></span>
+        <p>Nenhum limite definido.</p>
+        <button class="inline-action" type="button" (click)="abrirPlanejamento.emit('orcamentos')">Configurar orçamento</button>
+      </div>
+    }
+    @let despesas = despesasPorDia();
+    @if (despesas.length) {
+      <figure class="budget-figure">
+        <figcaption>Despesas por dia</figcaption>
+        <div class="daily-bars" aria-label="Valores de despesas por dia do mês" role="list">
+          @for (barra of despesas; track barra.dia) {
+            <span role="listitem" [title]="'Dia ' + barra.dia + ' · ' + moeda(barra.valor)">
+              <i [style.height.%]="barra.altura"></i>
+              <span class="sr-only">Dia {{ barra.dia }}, {{ moeda(barra.valor) }}</span>
+            </span>
+          }
+        </div>
+      </figure>
+    }
+  </article>
+
+  <article class="overview-card overview-recurring" aria-labelledby="overview-recurring-title">
+    <div class="card-heading">
+      <h2 id="overview-recurring-title">Despesas recorrentes</h2>
+      <button class="card-link" type="button" aria-label="Abrir despesas recorrentes" title="Abrir despesas recorrentes" (click)="abrirPlanejamento.emit('recorrencias')">
+        <app-icon nome="arrow" />
+      </button>
+    </div>
+    @if (recorrencias()[0]; as conta) {
+      <div class="compact-row recurring-preview">
+        <span class="item-icon badge-mint"><app-icon nome="repeat" /></span>
+        <span class="item-copy">
+          <strong [title]="conta.descricao">{{ conta.descricao }}</strong>
+          <small>Vencimento em {{ formatarVencimento(conta.proximoVencimento) }}</small>
+        </span>
+        <strong class="budget-amount">{{ moeda(conta.valor) }}</strong>
+      </div>
+      <dl class="recurring-total">
+        <dt>Total mensal</dt>
+        <dd>{{ moeda(resumo.mensalRecorrencias) }}</dd>
+      </dl>
+    } @else {
+      <p class="card-empty">Nenhuma despesa recorrente cadastrada.</p>
+    }
+  </article>
+
+  <article class="overview-card overview-categories" aria-labelledby="overview-categories-title">
+    <div class="card-heading">
+      <div>
+        <h2 id="overview-categories-title">Gastos por categoria</h2>
+        <p class="card-period">{{ mesLegivel() }}</p>
+      </div>
+      <button class="card-link" type="button" aria-label="Ver relatório por categoria" title="Ver relatório por categoria" (click)="abrirRelatorios.emit()">
+        <app-icon nome="arrow" />
+      </button>
+    </div>
+    @if (gastosPorCategoria(); as gastos) {
+      <div class="category-summary">
+        <div class="category-donut" [style.background]="gastos.grafico">
+          <div><strong>{{ gastos.totalCategorias }}</strong><small>{{ gastos.totalCategorias === 1 ? 'categoria' : 'categorias' }}</small></div>
+        </div>
+        <ul class="category-legend">
+          @for (item of gastos.itens; track $index) {
+            <li [title]="item.categoria + ' · ' + moeda(item.despesas)">
+              <i [style.background-color]="item.cor" aria-hidden="true"></i>
+              <span>{{ item.categoria }}</span>
+              <strong>{{ item.percentual }}%</strong>
+            </li>
+          }
+        </ul>
+      </div>
+    } @else {
+      <p class="card-empty">Nenhum gasto registrado no mês.</p>
+    }
+  </article>
+</section>

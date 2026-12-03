@@ -1,0 +1,28 @@
+bin/
+obj/
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+TestResults/
+.tools/
+/src/
+/database/
+
+# Segredos
+.env
+.env.*
+!.env.example
+appsettings.Development.json
+appsettings.*.local.json
+/demo-credentials.local.json
+
+# Cópias locais e pacote de transferência
+/Financas-voz-test/
+/Financas-migracao.zip
+
+# Frontend
+node_modules/
+dist/
+.angular/
