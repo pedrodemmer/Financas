@@ -1,13 +1,15 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string]$BaseUrl = 'http://localhost:4200',
     [string]$Email = 'demo@financas.test',
     [switch]$UsarContaExistente,
-    [switch]$Preview
+    [switch]$Preview,
+    [PSCredential]$Credencial
 )
 
 $ErrorActionPreference = 'Stop'
 $BaseUrl = $BaseUrl.TrimEnd('/')
+$tipoJson = 'application/json; charset=utf-8'
 $credentialPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'demo-credentials.local.json'
 
 function Formatar-DataApi([datetime]$Data) {
@@ -26,6 +28,7 @@ function Converter-Senha([securestring]$SenhaSegura) {
 
 $hoje = (Get-Date).Date
 $primeiroDiaMes = $hoje.AddDays(1 - $hoje.Day)
+$valoresMercado = @(640.00, 810.50, 735.20, 860.00, 680.00, 920.40)
 $transacoesDemo = [System.Collections.Generic.List[object]]::new()
 for ($mesesAtras = 5; $mesesAtras -ge 0; $mesesAtras--) {
     $mes = $primeiroDiaMes.AddMonths(-$mesesAtras)
@@ -33,7 +36,7 @@ for ($mesesAtras = 5; $mesesAtras -ge 0; $mesesAtras--) {
     $transacoesDoMes = @(
         @{ descricao = "Salário - $rotulo"; valor = 5200.00; tipo = 'Receita'; categoria = 'Salário'; data = $mes.AddDays(4) },
         @{ descricao = "Aluguel - $rotulo"; valor = 1650.00; tipo = 'Despesa'; categoria = 'Moradia'; data = $mes.AddDays(7) },
-        @{ descricao = "Mercado - $rotulo"; valor = 720.00; tipo = 'Despesa'; categoria = 'Alimentação'; data = $mes.AddDays(10) },
+        @{ descricao = "Mercado - $rotulo"; valor = $valoresMercado[5 - $mesesAtras]; tipo = 'Despesa'; categoria = 'Alimentação'; data = $mes.AddDays(10) },
         @{ descricao = "Transporte - $rotulo"; valor = 240.00; tipo = 'Despesa'; categoria = 'Transporte'; data = $mes.AddDays(12) },
         @{ descricao = "Internet residencial - $rotulo"; valor = 119.90; tipo = 'Despesa'; categoria = 'Moradia'; data = $mes.AddDays(14) }
     )
@@ -47,16 +50,18 @@ for ($mesesAtras = 5; $mesesAtras -ge 0; $mesesAtras--) {
             valor = $item.valor
             tipo = $item.tipo
             categoria = $item.categoria
-            data = Formatar-DataApi $data
+            data = Formatar-DataApi ($data.AddHours(4))
         })
     }
     if ($mes.Month % 2 -eq 0) {
+        $dataFreelance = $mes.AddDays(19)
+        if ($dataFreelance -gt $hoje) { $dataFreelance = $hoje }
         $transacoesDemo.Add([pscustomobject]@{
             descricao = "Projeto freelance - $rotulo"
             valor = 850.00
             tipo = 'Receita'
             categoria = 'Renda extra'
-            data = Formatar-DataApi $mes.AddDays(19)
+            data = Formatar-DataApi ($dataFreelance.AddHours(4))
         })
     }
 }
@@ -80,8 +85,13 @@ if ($Preview) {
     return
 }
 
-$senha = $null
-if ($UsarContaExistente) {
+$salvarCredenciais = $false
+if ($Credencial) {
+    if ($UsarContaExistente) { throw 'Escolha -Credencial ou -UsarContaExistente.' }
+    $Email = $Credencial.UserName
+    $senha = $Credencial.GetNetworkCredential().Password
+}
+elseif ($UsarContaExistente) {
     $Email = Read-Host 'E-mail da conta existente'
     $senhaSegura = Read-Host 'Senha da conta' -AsSecureString
     $senha = Converter-Senha $senhaSegura
@@ -99,67 +109,95 @@ else {
     try { $gerador.GetBytes($bytesSenha) } finally { $gerador.Dispose() }
     $senha = [Convert]::ToBase64String($bytesSenha).TrimEnd('=').Replace('+', '-').Replace('/', '_') + 'F7!'
     [Array]::Clear($bytesSenha, 0, $bytesSenha.Length)
+    $salvarCredenciais = $true
+}
 
+$rotaLogin = "$BaseUrl/gateway/auth/api/v1/auth/login"
+$loginBody = @{ email = $Email; password = $senha } | ConvertTo-Json -Compress
+$sessao = $null
+try {
+    $sessao = Invoke-RestMethod -Method Post -Uri $rotaLogin -ContentType $tipoJson -Body $loginBody
+}
+catch {
+    $status = if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { 0 }
+    if ($UsarContaExistente -or $status -ne 401) { throw }
+}
+
+if (-not $sessao) {
+    $contaExistente = $false
     $cadastro = @{ nome = 'Conta de demonstração'; email = $Email; password = $senha } | ConvertTo-Json -Compress
     try {
-        Invoke-RestMethod -Method Post -Uri "$BaseUrl/gateway/auth/api/v1/users" -ContentType 'application/json' -Body $cadastro | Out-Null
+        Invoke-RestMethod -Method Post -Uri "$BaseUrl/gateway/auth/api/v1/users" -ContentType $tipoJson -Body $cadastro | Out-Null
     }
     catch {
         $status = if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { 0 }
-        if ($status -eq 409) {
-            throw "O e-mail $Email já existe. Rode novamente com -UsarContaExistente para carregar os dados nessa conta."
-        }
-        throw "Não foi possível cadastrar a conta demo (HTTP $status). Confirme se Auth, gateway e banco estão ativos."
+        if ($status -ne 409) { throw "Não foi possível cadastrar a conta demo (HTTP $status)." }
+        $contaExistente = $true
     }
 
+    try {
+        $sessao = Invoke-RestMethod -Method Post -Uri $rotaLogin -ContentType $tipoJson -Body $loginBody
+    }
+    catch {
+        $status = if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { 0 }
+        if ($contaExistente -and $status -eq 401) {
+            throw "O e-mail $Email já está cadastrado com outra senha. Use -UsarContaExistente com as credenciais dessa conta."
+        }
+        throw
+    }
+    if (-not $contaExistente) { Write-Output 'Conta de demonstração criada.' }
+}
+if (-not $sessao.accessToken) { throw 'O login da conta demo não retornou um token.' }
+if ($salvarCredenciais) {
     @{ email = $Email; password = $senha } | ConvertTo-Json | Set-Content -LiteralPath $credentialPath -Encoding utf8
-    Write-Output "Conta de demonstração criada. Credenciais locais: $credentialPath"
+    Write-Output "Credenciais locais: $credentialPath"
 }
 
-$loginBody = @{ email = $Email; password = $senha } | ConvertTo-Json -Compress
-$sessao = Invoke-RestMethod -Method Post -Uri "$BaseUrl/gateway/auth/api/v1/auth/login" -ContentType 'application/json' -Body $loginBody
 $headers = @{ Authorization = "Bearer $($sessao.accessToken)" }
 $senha = $null
 $loginBody = $null
+$cadastro = $null
 
-$transacoesExistentes = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/api/transacoes" -Headers $headers)
+$transacoesExistentes = Invoke-RestMethod -Method Get -Uri "$BaseUrl/api/transacoes" -Headers $headers
 $descricoesExistentes = @($transacoesExistentes | ForEach-Object { $_.descricao })
 $transacoesCriadas = 0
 foreach ($transacao in $transacoesDemo) {
     if ($descricoesExistentes -contains $transacao.descricao) { continue }
     $body = $transacao | ConvertTo-Json -Compress
-    Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/transacoes" -Headers $headers -ContentType 'application/json' -Body $body | Out-Null
+    Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/transacoes" -Headers $headers -ContentType $tipoJson -Body $body | Out-Null
     $transacoesCriadas++
 }
 
 $mesAtual = $primeiroDiaMes.ToString('yyyy-MM')
-$orcamentosExistentes = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/api/orcamentos?mes=$mesAtual" -Headers $headers)
+$orcamentosExistentes = Invoke-RestMethod -Method Get -Uri "$BaseUrl/api/orcamentos?mes=$mesAtual" -Headers $headers
 $orcamentosCriados = 0
 foreach ($orcamento in $orcamentosDemo) {
     if (@($orcamentosExistentes | Where-Object categoria -eq $orcamento.categoria).Count -gt 0) { continue }
     $body = $orcamento | ConvertTo-Json -Compress
-    Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/orcamentos" -Headers $headers -ContentType 'application/json' -Body $body | Out-Null
+    Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/orcamentos" -Headers $headers -ContentType $tipoJson -Body $body | Out-Null
     $orcamentosCriados++
 }
 
-$recorrenciasExistentes = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/api/recorrencias" -Headers $headers)
+$recorrenciasExistentes = Invoke-RestMethod -Method Get -Uri "$BaseUrl/api/recorrencias" -Headers $headers
 $recorrenciasCriadas = 0
 foreach ($recorrencia in $recorrenciasDemo) {
     if (@($recorrenciasExistentes | Where-Object descricao -eq $recorrencia.descricao).Count -gt 0) { continue }
     $body = $recorrencia | ConvertTo-Json -Compress
-    Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/recorrencias" -Headers $headers -ContentType 'application/json' -Body $body | Out-Null
+    Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/recorrencias" -Headers $headers -ContentType $tipoJson -Body $body | Out-Null
     $recorrenciasCriadas++
 }
 
-$metasExistentes = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/api/metas" -Headers $headers)
+$metasExistentes = Invoke-RestMethod -Method Get -Uri "$BaseUrl/api/metas" -Headers $headers
 $metaReserva = $metasExistentes | Where-Object nome -eq 'Reserva de emergência' | Select-Object -First 1
 if (-not $metaReserva) {
     $body = @{ nome = 'Reserva de emergência'; valorAlvo = 10000.00; prazo = (Formatar-DataApi $primeiroDiaMes.AddMonths(12)) } | ConvertTo-Json -Compress
-    $metaReserva = Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/metas" -Headers $headers -ContentType 'application/json' -Body $body
-    Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/metas/$($metaReserva.id)/depositos" -Headers $headers -ContentType 'application/json' -Body (@{ valor = 1800.00 } | ConvertTo-Json -Compress) | Out-Null
+    $metaReserva = Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/metas" -Headers $headers -ContentType $tipoJson -Body $body
     $metaCriada = 1
 }
 else { $metaCriada = 0 }
+if ($metaCriada -eq 1 -or (-not $UsarContaExistente -and $metaReserva.valorAlvo -eq 10000 -and $metaReserva.valorGuardado -eq 0)) {
+    Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/metas/$($metaReserva.id)/depositos" -Headers $headers -ContentType $tipoJson -Body (@{ valor = 1800.00 } | ConvertTo-Json -Compress) | Out-Null
+}
 
 [pscustomobject]@{
     Conta = $Email
@@ -167,5 +205,5 @@ else { $metaCriada = 0 }
     OrcamentosCriados = $orcamentosCriados
     RecorrenciasCriadas = $recorrenciasCriadas
     MetaCriada = $metaCriada
-    CredenciaisLocais = if (Test-Path -LiteralPath $credentialPath) { $credentialPath } else { 'senha fornecida no prompt; não gravada pelo script' }
+    CredenciaisLocais = if ($Credencial -or $UsarContaExistente) { 'Credenciais fornecidas na execução' } else { $credentialPath }
 } | Format-List

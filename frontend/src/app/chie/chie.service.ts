@@ -1,5 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
+import { switchMap } from 'rxjs';
 
 export interface BlocoChie {
   tipo: 'dados' | 'estimativa' | 'recomendacao';
@@ -11,11 +12,19 @@ export interface MensagemChie {
   autor: 'usuario' | 'nexo';
   texto: string;
   blocos: BlocoChie[];
+  displayText?: string;
+  spokenText?: string;
 }
 
 export interface ConversaChie {
   revisao: string;
   mensagens: MensagemChie[];
+}
+
+interface AudioRespostaChie {
+  displayText: string;
+  spokenText: string;
+  audioBase64: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -42,6 +51,13 @@ export class ChieService {
   }
 
   ouvirResposta(revisao: string, indice: number) {
-    return this.http.post('/api/chie/conversa/audio', { revisao, indice }, { responseType: 'blob' });
+    return this.http.post('/api/chie/conversa/audio', { revisao, indice, incluirTextos: true }, { responseType: 'blob' })
+      .pipe(switchMap(async (resposta) => {
+        if (!/^application\/json(?:;|$)/.test(resposta.type)) return resposta;
+
+        const dados: AudioRespostaChie = JSON.parse(await resposta.text());
+        const audio = Uint8Array.from(atob(dados.audioBase64), (byte) => byte.charCodeAt(0));
+        return new Blob([audio], { type: 'audio/mpeg' });
+      }));
   }
 }

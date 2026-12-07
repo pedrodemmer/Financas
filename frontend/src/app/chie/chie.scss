@@ -117,6 +117,7 @@
 }
 
 .message-text, .answer-block p { margin: 0; white-space: pre-wrap; }
+.message-markdown { overflow-wrap: anywhere; }
 .answer-block {
   margin-top: 9px;
   padding: 6px 0 6px 10px;

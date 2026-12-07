@@ -11,6 +11,12 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ServicosExternos__Auth__BaseUrl: http://auth:8080/
+      DadosWhatsApp__Vinculos__1__Telefone: ${WHATSAPP_FINANCIAL_DATA_PHONE_2:-}
+      DadosWhatsApp__Vinculos__1__UsuarioId: ${WHATSAPP_FINANCIAL_DATA_USER_ID_2:-}
+      DadosWhatsApp__Vinculos__2__Telefone: ${WHATSAPP_FINANCIAL_DATA_PHONE_3:-}
+      DadosWhatsApp__Vinculos__2__UsuarioId: ${WHATSAPP_FINANCIAL_DATA_USER_ID_3:-}
+      DadosWhatsApp__Vinculos__3__Telefone: ${WHATSAPP_FINANCIAL_DATA_PHONE_4:-}
+      DadosWhatsApp__Vinculos__3__UsuarioId: ${WHATSAPP_FINANCIAL_DATA_USER_ID_4:-}
 
   gateway:
     environment:

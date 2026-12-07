@@ -1,6 +1,6 @@
 # Como usar a versão atual do Finanças
 
-Este guia acompanha a versão atual integrada nesta pasta. O `README.md` foi preservado como a documentação original do repositório; consulte este arquivo para executar a versão com frontend Angular, gateway YARP separado, API financeira e Auth.
+Este guia detalha a configuração da Chie no navegador e no WhatsApp. As instruções para começar estão no [README principal](README.md).
 
 ## Estrutura atual
 
@@ -17,11 +17,11 @@ Fluxo principal: navegador → Nginx → gateway → API financeira ou microserv
 
 - Docker Desktop iniciado, usando containers Linux.
 - .NET SDK 10 para compilar e executar testes fora do Docker.
-- Node.js 22 ou superior somente se for desenvolver o Angular fora do Docker.
+- Node.js 24 a partir da versão 24.15 para desenvolver o Angular fora do Docker.
 
 ## Preparar e iniciar localmente
 
-Abra o PowerShell na raiz deste repositório (`C:\Users\wagne\source\repos\Financas`). Crie o `.env` somente se ainda não existir:
+Abra o PowerShell 7 na raiz do repositório. Se o `.env` ainda não existir, copie o arquivo de exemplo.
 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }

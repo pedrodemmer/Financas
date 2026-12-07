@@ -150,7 +150,15 @@
       @if (mensagemErro()) { <div class="alert alert-error dashboard-alert" role="alert">{{ mensagemErro() }}</div> }
       @if (mensagemSucesso()) { <div class="alert alert-success dashboard-alert" role="status">{{ mensagemSucesso() }}</div> }
 
-      @if (pagina() === 'chie') { <app-chie /> }
+      @if (pagina() === 'chie') {
+        @defer (on immediate) {
+          <app-chie />
+        } @loading (after 150ms) {
+          <div class="empty-state" role="status"><span class="loading-dot"></span> Carregando a Chie…</div>
+        } @error {
+          <div class="alert alert-error dashboard-alert" role="alert">Não foi possível carregar a Chie. Atualize a página para tentar novamente.</div>
+        }
+      }
 
       @if (pagina() === 'inicio') {
         <app-overview

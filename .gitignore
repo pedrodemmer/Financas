@@ -21,6 +21,7 @@ appsettings.*.local.json
 # Cópias locais e pacote de transferência
 /Financas-voz-test/
 /Financas-migracao.zip
+/Financas-migracao-*.zip
 
 # Frontend
 node_modules/

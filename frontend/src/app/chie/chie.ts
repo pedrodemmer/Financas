@@ -14,6 +14,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import type { Subscription } from 'rxjs';
 import { Icon } from '../shared/icon';
+import { ChieMarkdown } from './chie-markdown';
 import { BlocoChie, ConversaChie, ChieService } from './chie.service';
 
 const LIMITE_AUDIO_BYTES = 25_000_000;
@@ -27,7 +28,7 @@ const ROTULOS: Record<BlocoChie['tipo'], string> = {
 
 @Component({
   selector: 'app-chie',
-  imports: [FormsModule, Icon],
+  imports: [FormsModule, Icon, ChieMarkdown],
   templateUrl: './chie.html',
   styleUrl: './chie.scss',
 })

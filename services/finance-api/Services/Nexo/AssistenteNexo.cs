@@ -74,7 +74,8 @@ public sealed class AssistenteNexo(ModeloNexo modelo, FerramentasNexo ferramenta
                     {
                         consulta = id,
                         temRegistros = consulta.TemRegistros,
-                        tipos = consulta.Blocos.Select(bloco => bloco.Tipo).Distinct()
+                        tipos = consulta.Blocos.Select(bloco => bloco.Tipo).Distinct(),
+                        resumoParaRedigir = ApresentacaoChie.ResumoParaModelo(id, consulta.ResumoFalado)
                     }, Json);
                 }
                 catch (Exception erro) when (erro is ArgumentosNexoException or JsonException)
@@ -100,10 +101,10 @@ public sealed class AssistenteNexo(ModeloNexo modelo, FerramentasNexo ferramenta
             var ids = escolha.Consultas.Distinct().ToArray();
             if (ids.Length == 0 || ids.Any(id => id is null || !consultas.ContainsKey(id)))
                 throw new NexoIndisponivelException();
-            var selecionadas = ids.Select(id => consultas[id]).ToList();
-            var blocos = selecionadas.SelectMany(item => item.Resultado.Blocos).ToList();
-            var contexto = "Consultas selecionadas para a resposta: " + string.Join(" | ", selecionadas.Select(x => x.Contexto));
-            return new(pergunta, new("nexo", "", blocos), contexto);
+            var selecionadas = ids.Select(id => KeyValuePair.Create(id, consultas[id].Resultado)).ToArray();
+            var blocos = selecionadas.SelectMany(item => item.Value.Blocos).ToList();
+            var contexto = "Consultas selecionadas para a resposta: " + string.Join(" | ", ids.Select(id => consultas[id].Contexto));
+            return new(pergunta, ApresentacaoChie.MontarResposta(new("nexo", "", blocos), escolha, selecionadas), contexto);
         }
 
         var texto = escolha.Tipo switch
@@ -117,7 +118,10 @@ public sealed class AssistenteNexo(ModeloNexo modelo, FerramentasNexo ferramenta
             "fora_do_escopo" => "Posso consultar lançamentos, comparar períodos e analisar seu planejamento no Finanças.",
             _ => throw new NexoIndisponivelException()
         };
-        return new(pergunta, new("nexo", texto, []), texto);
+        // As respostas de limite de escopo mantêm as orientações do Finanças.
+        if (escolha.Tipo is "alterar_lancamento" or "investimento" or "fora_do_escopo")
+            escolha = escolha with { DisplayText = null, SpokenText = null };
+        return new(pergunta, ApresentacaoChie.MontarResposta(new("nexo", texto, []), escolha, []), texto);
     }
 }
 

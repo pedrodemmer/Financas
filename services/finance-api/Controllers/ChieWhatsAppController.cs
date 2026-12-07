@@ -81,7 +81,7 @@ public sealed class ChieWhatsAppController(
     {
         try
         {
-            var audio = await sintetizador.SintetizarAsync(usuarioId, resposta, ct);
+            var audio = await sintetizador.SintetizarAsync(usuarioId, ApresentacaoChie.ParaFala(resposta), ct);
             return Convert.ToBase64String(audio);
         }
         catch (NexoIndisponivelException)

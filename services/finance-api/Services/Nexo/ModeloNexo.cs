@@ -1,6 +1,5 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 
 namespace Financas.Services.Nexo;
@@ -29,12 +28,6 @@ public sealed class ModeloNexo(
     HttpClient http, IOptions<GroqOptions> groq, IOptions<GeminiOptions> gemini, ILogger<ModeloNexo> logger)
 {
     private const int LimiteTokens = 4096;
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
-    {
-        RespectRequiredConstructorParameters = true,
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
-    };
-
     internal async Task<SaidaModeloNexo> GerarAsync(
         ProvedorChie provedor, string instrucoes, IReadOnlyList<object> entradas, CancellationToken ct)
     {
@@ -56,6 +49,7 @@ public sealed class ModeloNexo(
         };
         if (usarGroq)
         {
+            // O GPT-OSS na Groq não aceita response_format junto com ferramentas.
             payload["parallel_tool_calls"] = false;
             payload["reasoning_effort"] = "low";
         }
@@ -118,7 +112,7 @@ public sealed class ModeloNexo(
 
         var motivo = LerCampo(escolha, "finish_reason");
         if (motivo == "stop")
-            return new([], JsonSerializer.Deserialize<EscolhaNexo>(LerCampo(mensagem, "content"), Json));
+            return new([], LerEscolha(LerCampo(mensagem, "content")));
         if (motivo != "tool_calls")
             throw new NexoIndisponivelException();
 
@@ -127,6 +121,24 @@ public sealed class ModeloNexo(
             throw new JsonException();
 
         return new(chamadas, null, mensagem.Clone());
+    }
+
+    private static EscolhaNexo LerEscolha(string conteudo)
+    {
+        var json = conteudo.Trim();
+        var quebra = json.IndexOf('\n');
+        if (quebra >= 0 && json.EndsWith("```", StringComparison.Ordinal) &&
+            json[..quebra].TrimEnd().ToLowerInvariant() is "```" or "```json")
+            json = json[(quebra + 1)..^3];
+
+        using var documento = JsonDocument.Parse(json);
+        var objeto = documento.RootElement;
+        var tipo = LerCampo(objeto, "tipo");
+        var consultas = objeto.GetProperty("consultas").Deserialize<string[]>() ?? throw new JsonException();
+        return new(tipo, consultas, LerTextoOpcional("displayText"), LerTextoOpcional("spokenText"));
+
+        string? LerTextoOpcional(string campo) =>
+            objeto.TryGetProperty(campo, out var valor) && valor.ValueKind == JsonValueKind.String ? valor.GetString() : null;
     }
 
     private static ChamadaNexo LerChamada(JsonElement chamada)
@@ -143,7 +155,7 @@ public sealed class ModeloNexo(
 }
 
 internal sealed record ChamadaNexo(string Id, string Nome, string Argumentos);
-internal sealed record EscolhaNexo(string Tipo, string[] Consultas);
+internal sealed record EscolhaNexo(string Tipo, string[] Consultas, string? DisplayText, string? SpokenText);
 internal sealed record SaidaModeloNexo(
     IReadOnlyList<ChamadaNexo> Chamadas,
     EscolhaNexo? Escolha,

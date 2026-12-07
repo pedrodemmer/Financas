@@ -253,7 +253,11 @@ public partial class NexoApiTests
                 busca = (string?)null, usuarioId = OutroUsuario
             })),
             Chamar(Movimentacoes("corrigida", null, null)),
-            Selecionar("c1"));
+            Finalizar(JsonSerializer.Serialize(new
+            {
+                tipo = "resultado", consultas = new[] { "c1" }, displayText = new[] { "Texto em formato inválido" },
+                spokenText = "O gasto foi de R$ 9.133,00."
+            })));
         using var factory = CriarFactory(modelo);
         using var cliente = CriarCliente(factory, Usuario.ToString());
         Semear(factory, Transacao(OutroUsuario, 9133m, 12, 3));
@@ -263,6 +267,8 @@ public partial class NexoApiTests
         var resultadoRejeitado = modelo.Requisicoes[1].GetProperty("messages").EnumerateArray().Last();
         resultadoRejeitado.GetProperty("content").GetString().Should().Contain("erro");
         conversa.Mensagens.Last().Blocos[0].Linhas.Should().ContainSingle().Which.Should().Contain("Não encontrei");
+        conversa.Mensagens.Last().DisplayText.Should().Contain("Não encontrei").And.NotContain("formato inválido");
+        conversa.Mensagens.Last().SpokenText.Should().Be("Não encontrei movimentações nesse período.");
     }
 
     [Fact]
@@ -473,14 +479,17 @@ public partial class NexoApiTests
 
     private static object Selecionar(params string[] ids) => Concluir("resultado", ids);
 
-    private static object Concluir(string tipo, params string[] consultas) => new
+    private static object Concluir(string tipo, params string[] consultas) =>
+        Finalizar(JsonSerializer.Serialize(new { tipo, consultas }));
+
+    private static object Finalizar(string conteudo) => new
     {
         choices = new[]
         {
             new
             {
                 finish_reason = "stop",
-                message = new { role = "assistant", content = JsonSerializer.Serialize(new { tipo, consultas }) }
+                message = new { role = "assistant", content = conteudo }
             }
         }
     };

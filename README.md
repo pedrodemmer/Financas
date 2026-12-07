@@ -1,193 +1,104 @@
-# Finanças – Serviço Principal
+# Finanças com Chie
 
-Backend principal de um site de finanças com integração ao WhatsApp. Este serviço é dono do banco de dados e do frontend, e funciona como **gateway** para os outros microserviços da equipe.
+O Finanças é uma aplicação de gestão financeira pessoal. Você pode acompanhar receitas e despesas, planejar o orçamento mensal e consultar relatórios. A Chie usa os dados da sua conta para responder perguntas sobre saldo, gastos, orçamentos e metas.
+
+## Funcionalidades
+
+- Cadastro, login e perfil com autenticação JWT.
+- Registro e edição de transações, orçamentos por categoria, despesas recorrentes e metas de economia.
+- Visão geral e relatórios de lançamentos.
+- Conversa com a Chie por texto ou áudio no navegador, com leitura das respostas quando a síntese de voz está configurada.
+- Integração opcional com WhatsApp para números vinculados a uma conta.
 
 ## Arquitetura
 
-O sistema é dividido em 4 microserviços:
+O Nginx serve o frontend Angular e encaminha as chamadas de API ao gateway YARP. O gateway valida o JWT nas rotas protegidas e encaminha as requisições aos serviços. A API financeira usa o identificador do usuário para consultar os registros da conta no MySQL.
 
-| Serviço | Responsável | Acesso pelo gateway |
-|---|---|---|
-| Autenticação | Wagner | `/gateway/auth/*` |
-| IA + WhatsApp | Gabriel Sá | `/gateway/ia-whatsapp/*` |
-| Open Finance | João P. C. | `/gateway/open-finance/*` |
-| **Serviço principal** (este repositório) | Pedro Demmer | `/api/*` |
+| Diretório | Componente |
+| --- | --- |
+| `frontend/` | Interface Angular, proxy de desenvolvimento e configuração do Nginx |
+| `services/gateway/` | Gateway YARP para a API financeira, Auth, IA + WhatsApp e Open Finance |
+| `services/finance-api/` | API ASP.NET Core em .NET 10, regras de negócio, Chie e acesso ao MySQL via EF Core |
+| `services/auth/` | Serviço de cadastro, login, perfil e emissão de tokens |
+| `tests/Financas.Tests/` | Testes xUnit de domínio, API e infraestrutura |
+| `scripts/` | Script PowerShell para popular uma conta de demonstração |
 
-```
-Frontend (Angular) ──► Serviço principal ──► MySQL
-                           │
-                           ├──► /gateway/auth/*          ──► Autenticação
-                           ├──► /gateway/ia-whatsapp/*   ──► IA + WhatsApp
-                           └──► /gateway/open-finance/*  ──► Open Finance
-```
+## Executar localmente
 
-Quando um dos outros serviços está fora do ar, a API não quebra: `/api/servicos/status` informa que ele está indisponível, e o gateway responde `502`.
+Instale e inicie o Docker Desktop em modo de contêineres Linux. Na raiz do repositório, crie o arquivo de configuração local pelo PowerShell.
 
-## Tecnologias
-
-- **Backend:** C# / ASP.NET Core Web API (.NET 10)
-- **Banco:** MySQL 8.4 com EF Core 9 + Pomelo
-- **Gateway:** YARP (Reverse Proxy)
-- **Documentação da API:** Swagger
-- **Testes:** xUnit + FluentAssertions + Moq
-- **Ambiente:** Docker + Docker Compose
-- **Frontend:** Angular *(em breve)*
-
-## Estrutura do projeto
-
-```
-src/
-├── Controllers/       Endpoints da API
-├── Contracts/         DTOs de request/response
-├── Models/            Entidades e enums
-├── Services/          Regras de negócio
-├── Repositories/      Interfaces e implementações de acesso a dados
-├── Data/              DbContext, configurações do EF e Migrations
-├── MicroServices/     Clientes HTTP dos outros microserviços
-│   ├── Auth/
-│   ├── IaWhatsApp/
-│   └── OpenFinance/
-├── Common/            Tipos compartilhados
-├── DependencyInjection.cs
-├── Program.cs
-└── Dockerfile
-tests/
-└── Financas.Tests/    Testes automatizados
-docker-compose.yml
-.env.example
-```
-
-## Como rodar
-
-### Pré-requisitos
-
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/)
-- [.NET SDK 10](https://dotnet.microsoft.com/download) (para rodar fora do Docker e rodar os testes)
-
-### Com Docker (recomendado)
-
-```bash
-# 1. Crie o arquivo de variáveis de ambiente
-cp .env.example .env
-
-# 2. Suba a API e o MySQL
-docker compose up --build
-```
-
-Acesse o Swagger em **http://localhost:8080/swagger**.
-
-As migrações do banco são aplicadas automaticamente quando a API sobe.
-
-### Fora do Docker (Visual Studio / `dotnet run`)
-
-O `.env` é lido só pelo Docker Compose. Para rodar a API direto na sua máquina, deixe o MySQL rodando no Docker e configure a connection string nos *user-secrets* (uma vez só):
-
-```bash
-docker compose up -d mysql
-
-dotnet user-secrets set "ConnectionStrings:Financas" "Server=localhost;Port=3306;Database=financas;User=financas;Password=<MYSQL_PASSWORD do .env>" --project src
-
-dotnet run --project src
-```
-
-Acesse o Swagger em **http://localhost:5030/swagger**.
-
-> No Visual Studio, use o perfil de execução **`http`**.
-
-### Parar
-
-```bash
-docker compose down        # para os containers
-docker compose down -v     # para e APAGA os dados do banco
-```
-
-## Variáveis de ambiente
-
-Definidas no arquivo `.env` (copiado de `.env.example`). **Nunca commite o `.env`.**
-
-| Variável | Descrição | Padrão |
-|---|---|---|
-| `MYSQL_DATABASE` | Nome do banco | `financas` |
-| `MYSQL_USER` / `MYSQL_PASSWORD` | Usuário e senha da aplicação | — |
-| `MYSQL_ROOT_PASSWORD` | Senha do root do MySQL | — |
-| `MYSQL_PORTA` | Porta do MySQL na sua máquina | `3306` |
-| `API_PORTA` | Porta da API na sua máquina | `8080` |
-| `AUTH_URL` | URL do serviço de Autenticação | `http://host.docker.internal:5001/` |
-| `IA_WHATSAPP_URL` | URL do serviço de IA + WhatsApp | `http://host.docker.internal:5002/` |
-| `OPEN_FINANCE_URL` | URL do serviço de Open Finance | `http://host.docker.internal:5003/` |
-
-> Mudar a senha no `.env` depois que o banco já foi criado **não** altera a senha no MySQL. Para recriar o banco, use `docker compose down -v`.
-
-### Conectar no MySQL Workbench
-
-| Campo | Valor |
-|---|---|
-| Host | `127.0.0.1` |
-| Porta | `3306` |
-| Usuário | `financas` (ou `root`) |
-| Senha | `MYSQL_PASSWORD` (ou `MYSQL_ROOT_PASSWORD`) do `.env` |
-
-## Endpoints
-
-### Transações
-
-| Método | Rota | Descrição | Respostas |
-|---|---|---|---|
-| `GET` | `/api/transacoes` | Lista as transações (mais recentes primeiro) | `200` |
-| `GET` | `/api/transacoes/{id}` | Busca uma transação | `200`, `404` |
-| `POST` | `/api/transacoes` | Cria uma transação | `201`, `400` |
-| `PUT` | `/api/transacoes/{id}` | Atualiza uma transação | `200`, `400`, `404` |
-| `DELETE` | `/api/transacoes/{id}` | Remove uma transação | `204`, `404` |
-
-Exemplo de corpo para `POST` / `PUT`:
-
-```json
-{
-  "descricao": "Salário de novembro",
-  "valor": 5000.00,
-  "tipo": "Receita",
-  "categoria": "Trabalho",
-  "data": "2026-11-05T00:00:00"
+```powershell
+if (-not (Test-Path -LiteralPath .env)) {
+    Copy-Item -LiteralPath .env.example -Destination .env
 }
 ```
 
-- `tipo`: `Receita` ou `Despesa`
-- `valor` precisa ser maior que zero
-- `descricao` é obrigatória
-- `categoria` tem no máximo 100 caracteres
+No `.env`, substitua `MYSQL_PASSWORD` e `MYSQL_ROOT_PASSWORD` por senhas fortes e preencha `JWT_SECRET` com uma chave aleatória de pelo menos 32 bytes. Você pode gerar a chave no PowerShell 7 com o comando abaixo. Mantenha o `.env` fora do Git.
 
-### Serviços externos
-
-| Método | Rota | Descrição |
-|---|---|---|
-| `GET` | `/api/servicos/status` | Mostra se Autenticação, IA + WhatsApp e Open Finance estão disponíveis |
-
-### Gateway
-
-Tudo que chega em `/gateway/{servico}/...` é repassado ao microserviço correspondente, sem o prefixo. Exemplo: `GET /gateway/auth/login` chega no serviço de autenticação como `GET /login`.
-
-## Testes
-
-```bash
-dotnet test
+```powershell
+[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
 ```
 
-Os testes cobrem cenários de **sucesso** e de **falha**: dado inválido, recurso inexistente e serviço externo fora do ar. Eles usam banco em memória, então não precisam do Docker rodando.
+Inicie o frontend, o gateway, a API financeira, o Auth local e o MySQL.
 
-## Migrações do banco
-
-```bash
-# uma vez, após clonar
-dotnet tool restore
-
-# criar uma nova migração
-dotnet ef migrations add <NomeDaMigracao> -p src -s src -o Data/Migrations
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.development.yml up --build -d
 ```
 
-## Padrões da equipe
+- [Aplicação](http://localhost:4200)
+- [Swagger da API financeira](http://localhost:4200/swagger/index.html)
+- [Status dos serviços](http://localhost:4200/api/servicos/status)
 
-- Toda funcionalidade nova tem testes de sucesso **e** de falha.
-- Rode `dotnet test` antes de abrir um PR.
-- A comunicação com os outros microserviços passa só pelas interfaces em `src/MicroServices` (ex.: `IAuthClient`), para poder mockar nos testes.
-- Segredos só em variáveis de ambiente / `.env`.
-- Commits pequenos, com mensagens em português.
+Crie uma conta na tela de cadastro. Para popular uma conta de demonstração com dados fictícios no Windows, execute o script abaixo e use as credenciais em `demo-credentials.local.json`.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\popular-demo.ps1
+```
+
+O comando abaixo para os serviços e preserva o volume do banco de dados.
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.development.yml down
+```
+
+## Chie e integrações opcionais
+
+| Configuração no `.env` | Uso |
+| --- | --- |
+| `GROQ_API_KEY` | Chat da Chie e transcrição de áudio em português |
+| `GEMINI_API_KEY` | Modelo alternativo em caso de limite de requisições ou erro de servidor da Groq |
+| `ELEVENLABS_API_KEY` e `ELEVENLABS_VOICE_ID` | Síntese em áudio das respostas da Chie |
+| `WHATSAPP_FINANCIAL_DATA_API_KEY`, `WHATSAPP_FINANCIAL_DATA_PHONE` e `WHATSAPP_FINANCIAL_DATA_USER_ID` | Autenticação do conector Baileys e vínculo entre telefone e conta |
+| `IA_WHATSAPP_URL` e `OPEN_FINANCE_URL` | Endereços dos serviços externos acessados pelo gateway |
+
+No aplicativo, abra **Chie** após entrar na conta. Para gravar pelo navegador, permita o uso do microfone em `localhost` ou HTTPS. O aplicativo e o WhatsApp vinculado compartilham o histórico de conversa. [Guia de configuração da Chie e do WhatsApp](README_VERSAO_ATUAL.md#chie-no-aplicativo)
+
+## Rotas principais
+
+| Rota | Uso |
+| --- | --- |
+| `/api/transacoes` | Consultar e gerenciar receitas e despesas |
+| `/api/orcamentos`, `/api/recorrencias`, `/api/metas` e `/api/relatorios` | Planejamento e relatórios financeiros |
+| `/api/chie/conversa` e `/api/chie/mensagens` | Histórico e mensagens da Chie no aplicativo |
+| `/api/agent/chat` e `/api/agent/chat/audio` | Integração da Chie com WhatsApp |
+| `/gateway/auth/` | Cadastro, login, perfil e tokens |
+| `/gateway/ia-whatsapp/` e `/gateway/open-finance/` | Acesso aos serviços externos |
+
+## Desenvolvimento
+
+Com o SDK do .NET 10 instalado, compile a solução e rode a suíte de testes na raiz do repositório.
+
+```powershell
+dotnet build Financas.slnx
+dotnet test Financas.slnx
+```
+
+Para desenvolver a interface, use Node.js 24 a partir da versão 24.15. Com o gateway ativo em `localhost:8081` e a porta `4200` livre, inicie o Angular em um terminal separado.
+
+```powershell
+Set-Location frontend
+npm ci
+npm start
+```
+
+O servidor de desenvolvimento encaminha `/api` e `/gateway` ao gateway local. Para configurar serviços externos e HTTPS na implantação, consulte as [orientações de produção](README_VERSAO_ATUAL.md#observações-sobre-produção).

@@ -34,17 +34,21 @@
       @for (mensagem of atual.mensagens; track $index; let indice = $index) {
         <article class="chat-message" [class.user-message]="mensagem.autor === 'usuario'">
           <span class="message-author">{{ mensagem.autor === 'usuario' ? 'Você' : 'Chie' }}</span>
-          @if (mensagem.texto) {
-            <p class="message-text">{{ mensagem.texto }}</p>
-          }
-          @for (bloco of mensagem.blocos; track $index) {
-            <div class="answer-block" [class.estimate]="bloco.tipo === 'estimativa'" [class.recommendation]="bloco.tipo === 'recomendacao'">
-              <span class="answer-kind">{{ rotulos[bloco.tipo] }}</span>
-              <h3>{{ bloco.titulo }}</h3>
-              @for (linha of bloco.linhas; track $index) {
-                <p>{{ linha }}</p>
-              }
-            </div>
+          @if (mensagem.autor === 'nexo' ? mensagem.displayText : undefined; as displayText) {
+            <div class="message-markdown" [innerHTML]="displayText | chieMarkdown"></div>
+          } @else {
+            @if (mensagem.texto) {
+              <p class="message-text">{{ mensagem.texto }}</p>
+            }
+            @for (bloco of mensagem.blocos; track $index) {
+              <div class="answer-block" [class.estimate]="bloco.tipo === 'estimativa'" [class.recommendation]="bloco.tipo === 'recomendacao'">
+                <span class="answer-kind">{{ rotulos[bloco.tipo] }}</span>
+                <h3>{{ bloco.titulo }}</h3>
+                @for (linha of bloco.linhas; track $index) {
+                  <p>{{ linha }}</p>
+                }
+              </div>
+            }
           }
           @if (mensagem.autor === 'nexo' && podeOuvir) {
             <button
@@ -144,7 +148,7 @@
     <p class="chat-note">
       O histórico é compartilhado com o WhatsApp vinculado. As perguntas passam pelo provedor de IA configurado.
       Os áudios são enviados à Groq para transcrição.
-      A ElevenLabs recebe o texto da resposta para gerar a voz.
+      A ElevenLabs recebe a versão falada da resposta para gerar a voz.
     </p>
   </form>
 </section>

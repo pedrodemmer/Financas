@@ -51,7 +51,7 @@ public sealed class ChieController(ConversaNexoService conversa, SintetizadorChi
 
     [HttpPost("conversa/audio")]
     [RequestSizeLimit(1024)]
-    [Produces(SintetizadorChie.TipoAudio)]
+    [Produces(SintetizadorChie.TipoAudio, "application/json")]
     public async Task<IActionResult> Ouvir(OuvirRespostaChieRequest request, CancellationToken ct)
     {
         if (!Guid.TryParse(User.FindFirst("sub")?.Value, out var usuarioId) || usuarioId == Guid.Empty)
@@ -69,7 +69,12 @@ public sealed class ChieController(ConversaNexoService conversa, SintetizadorChi
 
         try
         {
-            var audio = await sintetizador.SintetizarAsync(usuarioId, atual.Mensagens[indice], ct);
+            var mensagem = atual.Mensagens[indice];
+            var spokenText = ApresentacaoChie.ParaFala(mensagem);
+            var audio = await sintetizador.SintetizarAsync(usuarioId, spokenText, ct);
+            if (request.IncluirTextos)
+                return new JsonResult(new AudioRespostaChie(ApresentacaoChie.ParaTela(mensagem), spokenText, Convert.ToBase64String(audio)));
+
             return File(audio, SintetizadorChie.TipoAudio);
         }
         catch (NexoIndisponivelException erro)

@@ -77,32 +77,41 @@ public class FerramentasNexo(FinancasDbContext db, ConsultasPlanejamento planeja
         {
             var itens = await consulta.OrderByDescending(t => t.Data).ThenBy(t => t.Id).Take(LimiteItens)
                 .Select(t => new { t.Descricao, t.Valor, t.Tipo, t.Data }).ToListAsync(ct);
-            var linhas = itens.Select(t => $"{Data(DateOnly.FromDateTime(t.Data))} · {t.Tipo} · {t.Descricao} · {Moeda(t.Valor)}");
-            return Listar(titulo, linhas, "Não encontrei lançamentos nesse período.", "Últimos lançamentos");
+            return Listar(titulo, itens, $"Não encontrei lançamentos nesse período.", "Últimos lançamentos",
+                t => $"{Data(DateOnly.FromDateTime(t.Data))} · {t.Tipo} · {t.Descricao} · {Moeda(t.Valor)}",
+                t => $"O lançamento mais recente foi {t.Descricao}, no valor de {Moeda(t.Valor)}.");
         }
 
         var resumo = await ResumirAsync(consulta, ct);
         if (filtro.Detalhe == "categorias")
         {
             var categorias = await CategoriasAsync(consulta, LimiteItens, ct);
-            var linhas = categorias.Select(grupo =>
-                $"{grupo.Nome} · {Moeda(grupo.Total)} · {Contagem(grupo.Quantidade)}" +
-                (resumo.Despesas > 0 ? $" · {Percentual(grupo.Total / resumo.Despesas * 100)} dos gastos" : ""));
-            return Listar(titulo, linhas, "Não encontrei despesas nesse período.", "Principais categorias de despesas");
+            return Listar(titulo, categorias, $"Não encontrei despesas nesse período.", "Principais categorias de despesas",
+                grupo => $"{grupo.Nome} · {Moeda(grupo.Total)} · {Contagem(grupo.Quantidade)}" +
+                    (resumo.Despesas > 0 ? $" · {Percentual(grupo.Total / resumo.Despesas * 100)} dos gastos" : ""),
+                grupo => $"Seu maior gasto foi em {grupo.Nome}, com {Moeda(grupo.Total)} no período.");
         }
 
-        List<string> dados = filtro.Detalhe switch
+        (List<string> Dados, FormattableString Fala) resposta = filtro.Detalhe switch
         {
-            "receitas" => [$"Receitas registradas de {Moeda(resumo.Receitas)} em {Contagem(resumo.Entradas)}."],
-            "despesas" => [$"Despesas registradas de {Moeda(resumo.Despesas)} em {Contagem(resumo.Saidas)}."],
-            "saldo" => [$"O saldo dos lançamentos é de {Moeda(resumo.Saldo)}."],
-            "resumo" => LinhasResumo(resumo),
+            "receitas" => ([$"Receitas registradas de {Moeda(resumo.Receitas)} em {Contagem(resumo.Entradas)}."],
+                $"Você recebeu {Moeda(resumo.Receitas)} nesse período."),
+            "despesas" => ([$"Despesas registradas de {Moeda(resumo.Despesas)} em {Contagem(resumo.Saidas)}."],
+                $"Você gastou {Moeda(resumo.Despesas)} nesse período."),
+            "saldo" => ([$"O saldo dos lançamentos é de {Moeda(resumo.Saldo)}."],
+                periodo.Inicio is null && periodo.Fim == hoje
+                    ? (FormattableString)$"Seu saldo hoje está em {Moeda(resumo.Saldo)}."
+                    : $"Seu saldo nesse período ficou em {Moeda(resumo.Saldo)}."),
+            "resumo" => (LinhasResumo(resumo),
+                $"Nesse período, você recebeu {Moeda(resumo.Receitas)} e gastou {Moeda(resumo.Despesas)}. O saldo ficou em {Moeda(resumo.Saldo)}."),
             _ => throw new ArgumentosNexoException("Escolha um detalhe de movimentações válido.")
         };
-        if (resumo.Quantidade == 0) dados = ["Não encontrei movimentações nesse período."];
-        if (filtro.Detalhe == "saldo" && resumo.Quantidade > 0)
-            dados.Add("Esse valor corresponde à diferença entre receitas e despesas registradas no Finanças.");
-        return new([new("dados", titulo, dados)], resumo.Quantidade > 0);
+        if (resumo.Quantidade == 0)
+            return new([new("dados", titulo, ["Não encontrei movimentações nesse período."])], false,
+                $"Não encontrei movimentações nesse período.");
+        if (filtro.Detalhe == "saldo")
+            resposta.Dados.Add("Esse valor corresponde à diferença entre receitas e despesas registradas no Finanças.");
+        return new([new("dados", titulo, resposta.Dados)], true, resposta.Fala);
     }
 
     private async Task<ConsultaNexo> CompararAsync(
@@ -119,7 +128,8 @@ public class FerramentasNexo(FinancasDbContext db, ConsultasPlanejamento planeja
         var titulo = $"{referencia.Rotulo} e {analise.Rotulo}";
         if (categoria is not null) titulo += $" · {categoria}";
         if (anterior.Quantidade == 0 && atual.Quantidade == 0)
-            return new([new("dados", titulo, ["Não encontrei movimentações nos períodos comparados."])], false);
+            return new([new("dados", titulo, ["Não encontrei movimentações nos períodos comparados."])], false,
+                $"Não encontrei movimentações nos dois períodos.");
 
         List<string> linhas =
         [
@@ -129,7 +139,8 @@ public class FerramentasNexo(FinancasDbContext db, ConsultasPlanejamento planeja
         ];
         if (anterior.Quantidade == 0) linhas.Add("O período de referência está sem movimentações registradas.");
         if (atual.Quantidade == 0) linhas.Add("O período analisado está sem movimentações registradas.");
-        return new([new("dados", titulo, linhas)], true);
+        return new([new("dados", titulo, linhas)], true,
+            $"Você gastou {Moeda(anterior.Despesas)} no primeiro período e {Moeda(atual.Despesas)} no segundo. As receitas foram de {Moeda(anterior.Receitas)} e {Moeda(atual.Receitas)}, respectivamente. O saldo passou de {Moeda(anterior.Saldo)} para {Moeda(atual.Saldo)}.");
     }
 
     private async Task<ConsultaNexo> ConsultarPlanejamentoAsync(
@@ -143,31 +154,33 @@ public class FerramentasNexo(FinancasDbContext db, ConsultasPlanejamento planeja
             var limite = hoje < inicio ? inicio : hoje < fim ? hoje.AddDays(1) : fim;
             var itens = await planejamento.OrcamentosAsync(usuarioId, inicio.ToDateTime(TimeOnly.MinValue),
                 limite.ToDateTime(TimeOnly.MinValue), ct);
-            var linhas = itens.OrderByDescending(item => item.PercentualUsado)
-                .Take(LimiteItens).Select(item =>
-                    $"{item.Categoria} · {Moeda(item.GastoNoMes)} de {Moeda(item.LimiteMensal)} usados ({Percentual(item.PercentualUsado)}).");
-            return Listar(inicio.ToString("MMMM 'de' yyyy", Pt), linhas,
-                "Você ainda não tem orçamentos cadastrados.", "Orçamentos com maior uso");
+            var selecionados = itens.OrderByDescending(item => item.PercentualUsado).Take(LimiteItens).ToArray();
+            return Listar(inicio.ToString("MMMM 'de' yyyy", Pt), selecionados,
+                $"Você ainda não tem orçamentos cadastrados.", "Orçamentos com maior uso",
+                item => $"{item.Categoria} · {Moeda(item.GastoNoMes)} de {Moeda(item.LimiteMensal)} usados ({Percentual(item.PercentualUsado)}).",
+                item => $"Em {item.Categoria}, você usou {Moeda(item.GastoNoMes)} do limite de {Moeda(item.LimiteMensal)}.");
         }
 
         if (filtro.Area == "recorrencias")
         {
             var itens = await planejamento.RecorrenciasAsync(usuarioId, ct);
-            var linhas = itens.Where(item => NoMes(DateOnly.FromDateTime(item.ProximoVencimento), mes))
-                .Take(LimiteItens).Select(item =>
-                    $"{item.Descricao} · {Moeda(item.Valor)} · Vencimento em {Data(DateOnly.FromDateTime(item.ProximoVencimento))}.");
-            return Listar("Vencimentos cadastrados", linhas,
-                "Não encontrei despesas recorrentes para a consulta.", "Despesas recorrentes");
+            var selecionados = itens.Where(item => NoMes(DateOnly.FromDateTime(item.ProximoVencimento), mes))
+                .Take(LimiteItens).ToArray();
+            return Listar("Vencimentos cadastrados", selecionados,
+                $"Não encontrei despesas recorrentes para a consulta.", "Despesas recorrentes",
+                item => $"{item.Descricao} · {Moeda(item.Valor)} · Vencimento em {Data(DateOnly.FromDateTime(item.ProximoVencimento))}.",
+                item => $"A próxima conta da lista é {item.Descricao}, de {Moeda(item.Valor)}, com vencimento em {Data(DateOnly.FromDateTime(item.ProximoVencimento))}.");
         }
 
         if (filtro.Area == "metas")
         {
             var itens = await planejamento.MetasAsync(usuarioId, ct);
-            var linhas = itens.Where(item => mes is null || (item.Prazo is { } prazo && NoMes(DateOnly.FromDateTime(prazo), mes)))
-                .Take(LimiteItens).Select(item =>
-                    $"{item.Nome} · {Moeda(item.ValorGuardado)} guardados de {Moeda(item.ValorAlvo)}" +
-                    (item.Prazo is { } prazo ? $" · Prazo em {Data(DateOnly.FromDateTime(prazo))}." : "."));
-            return Listar("Progresso cadastrado", linhas, "Não encontrei metas para a consulta.", "Metas de economia");
+            var selecionados = itens.Where(item => mes is null || (item.Prazo is { } prazo && NoMes(DateOnly.FromDateTime(prazo), mes)))
+                .Take(LimiteItens).ToArray();
+            return Listar("Progresso cadastrado", selecionados, $"Não encontrei metas para a consulta.", "Metas de economia",
+                item => $"{item.Nome} · {Moeda(item.ValorGuardado)} guardados de {Moeda(item.ValorAlvo)}" +
+                    (item.Prazo is { } prazo ? $" · Prazo em {Data(DateOnly.FromDateTime(prazo))}." : "."),
+                item => $"Para a meta {item.Nome}, você já guardou {Moeda(item.ValorGuardado)} de {Moeda(item.ValorAlvo)}.");
         }
 
         throw new ArgumentosNexoException("Escolha orçamentos, recorrências ou metas.");
@@ -188,16 +201,21 @@ public class FerramentasNexo(FinancasDbContext db, ConsultasPlanejamento planeja
             var texto = hoje.Day == diasDoMes
                 ? "Hoje é o último dia do mês. Os lançamentos de hoje ainda podem mudar."
                 : "Ainda não há despesas registradas neste mês para estimar o ritmo de gastos.";
-            return new([atual, new("estimativa", "Fechamento do mês", [texto])], resumo.Quantidade > 0);
+            FormattableString fala = hoje.Day == diasDoMes
+                ? (FormattableString)$"Hoje é o último dia do mês. Ainda podem entrar novos lançamentos."
+                : $"Ainda não há gastos registrados para estimar o fechamento deste mês.";
+            return new([atual, new("estimativa", "Fechamento do mês", [texto])], resumo.Quantidade > 0, fala);
         }
 
         var despesas = Math.Round(resumo.Despesas / hoje.Day * diasDoMes, 2, MidpointRounding.AwayFromZero);
+        var saldoEstimado = resumo.Receitas - despesas;
         return new([atual, new("estimativa", "Fechamento do mês",
         [
             $"Se o ritmo diário de gastos continuar, as despesas podem fechar em {Moeda(despesas)}.",
-            $"Mantendo apenas as receitas já registradas, o saldo estimado do mês é de {Moeda(resumo.Receitas - despesas)}.",
+            $"Mantendo apenas as receitas já registradas, o saldo estimado do mês é de {Moeda(saldoEstimado)}.",
             $"Usei as despesas dos primeiros {hoje.Day} dias e mantive a mesma média para os dias restantes. Novos lançamentos podem mudar o resultado."
-        ])], true);
+        ])], true,
+            $"Se você continuar gastando nesse ritmo, suas despesas podem fechar em {Moeda(despesas)}. Com as receitas já registradas, o saldo estimado é de {Moeda(saldoEstimado)}.");
     }
 
     private async Task<ConsultaNexo> SimularEconomiaAsync(
@@ -211,7 +229,8 @@ public class FerramentasNexo(FinancasDbContext db, ConsultasPlanejamento planeja
 
         var categorias = await CategoriasAsync(Filtrar(usuarioId, periodo, categoria), 1, ct);
         if (categorias.Count == 0)
-            return new([new("dados", periodo.Rotulo, ["Não encontrei despesas para simular uma economia."])], false);
+            return new([new("dados", periodo.Rotulo, ["Não encontrei despesas para simular uma economia."])], false,
+                $"Não encontrei gastos para simular uma economia.");
 
         var grupo = categorias[0];
         var economia = Math.Round(grupo.Total * (percentual / 100), 2, MidpointRounding.AwayFromZero);
@@ -220,7 +239,8 @@ public class FerramentasNexo(FinancasDbContext db, ConsultasPlanejamento planeja
             new("dados", periodo.Rotulo, [$"As despesas registradas em {grupo.Nome} somaram {Moeda(grupo.Total)}."]),
             new("estimativa", "Cenário de redução", [$"Uma redução hipotética de {Percentual(percentual)} nessas despesas teria poupado {Moeda(economia)} no período."]),
             new("recomendacao", "Onde revisar", [$"Confira os lançamentos de {grupo.Nome} e veja quais despesas podem ser reduzidas sem comprometer gastos essenciais."])
-        ], true);
+        ], true,
+            $"Se você tivesse reduzido em {Percentual(percentual)} seus gastos com {grupo.Nome}, teria economizado {Moeda(economia)} nesse período.");
     }
 
     private IQueryable<Transacao> Filtrar(Guid usuarioId, Periodo periodo, string? categoria = null, string? busca = null)
@@ -278,13 +298,11 @@ public class FerramentasNexo(FinancasDbContext db, ConsultasPlanejamento planeja
         return $"{nome} de {Moeda(anterior)} no período de referência e {Moeda(atual)} no período analisado. Diferença de {Moeda(diferenca)}{variacao}.";
     }
 
-    private static ConsultaNexo Listar(string titulo, IEnumerable<string> linhas, string vazio, string tipo)
-    {
-        var itens = linhas.ToList();
-        return itens.Count == 0
-            ? new([new("dados", titulo, [vazio])], false)
-            : new([new("dados", $"{tipo} · {titulo}", itens)], true);
-    }
+    private static ConsultaNexo Listar<T>(string titulo, IReadOnlyList<T> itens, FormattableString vazio, string tipo,
+        Func<T, string> formatar, Func<T, FormattableString> resumir) =>
+        itens.Count == 0
+            ? new([new("dados", titulo, [vazio.ToString(Pt)])], false, vazio)
+            : new([new("dados", $"{tipo} · {titulo}", itens.Select(formatar).ToList())], true, resumir(itens[0]));
 
     private static Periodo LerPeriodo(string? inicio, string? fim, DateOnly hoje)
     {
@@ -356,5 +374,5 @@ public class FerramentasNexo(FinancasDbContext db, ConsultasPlanejamento planeja
     }
 }
 
-internal sealed record ConsultaNexo(IReadOnlyList<BlocoNexo> Blocos, bool TemRegistros);
+internal sealed record ConsultaNexo(IReadOnlyList<BlocoNexo> Blocos, bool TemRegistros, FormattableString ResumoFalado);
 internal sealed class ArgumentosNexoException(string message) : Exception(message);

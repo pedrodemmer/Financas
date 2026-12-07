@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
-using Financas.Contracts;
 using Microsoft.Extensions.Options;
 
 namespace Financas.Services.Nexo;
@@ -26,14 +25,14 @@ public sealed class SintetizadorChie(
     private readonly Lock _limiteCache = new();
     private int _bytesCache;
 
-    internal async Task<byte[]> SintetizarAsync(Guid usuarioId, MensagemNexo mensagem, CancellationToken ct)
+    internal async Task<byte[]> SintetizarAsync(Guid usuarioId, string spokenText, CancellationToken ct)
     {
         var config = options.Value;
         if (string.IsNullOrWhiteSpace(config.ApiKey) || string.IsNullOrWhiteSpace(config.VoiceId))
             throw new NexoIndisponivelException("A voz da Chie precisa de uma chave e uma voz configuradas no ElevenLabs.");
 
         var voz = config.VoiceId.Trim();
-        var texto = ApresentacaoChie.ParaFala(mensagem);
+        var texto = ApresentacaoChie.LimparFala(spokenText);
         if (texto.Length == 0)
             throw new NexoIndisponivelException("Esta resposta não tem texto para ler em voz alta.");
 
@@ -74,7 +73,13 @@ public sealed class SintetizadorChie(
         var url = $"https://api.elevenlabs.io/v1/text-to-speech/{Uri.EscapeDataString(voz)}?output_format=mp3_44100_128";
         using var request = new HttpRequestMessage(HttpMethod.Post, url)
         {
-            Content = JsonContent.Create(new { text = texto, model_id = "eleven_flash_v2_5", language_code = "pt" })
+            Content = JsonContent.Create(new
+            {
+                text = texto,
+                model_id = "eleven_flash_v2_5",
+                language_code = "pt",
+                voice_settings = new { stability = 0.50, similarity_boost = 0.75, style = 0.25 }
+            })
         };
 
         try
