@@ -9,10 +9,7 @@ public class ServicosExternosHttpsTests
     [
         "ServicosExternos:Auth:BaseUrl",
         "ServicosExternos:IaWhatsApp:BaseUrl",
-        "ServicosExternos:OpenFinance:BaseUrl",
-        "ReverseProxy:Clusters:auth:Destinations:principal:Address",
-        "ReverseProxy:Clusters:ia-whatsapp:Destinations:principal:Address",
-        "ReverseProxy:Clusters:open-finance:Destinations:principal:Address"
+        "ServicosExternos:OpenFinance:BaseUrl"
     ];
 
     [Fact]

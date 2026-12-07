@@ -1,9 +1,9 @@
 using System.Text;
+using Financas.Gateway;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
-var isDevelopment = builder.Environment.IsDevelopment();
 
 var jwtSecret = builder.Configuration["Jwt:Secret"] ?? builder.Configuration["JWT_SECRET"];
 if (string.IsNullOrWhiteSpace(jwtSecret) || Encoding.UTF8.GetByteCount(jwtSecret) < 32)
@@ -12,17 +12,7 @@ if (string.IsNullOrWhiteSpace(jwtSecret) || Encoding.UTF8.GetByteCount(jwtSecret
 var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? builder.Configuration["JWT_ISSUER"] ?? "TccProway";
 var jwtAudience = builder.Configuration["Jwt:Audience"] ?? builder.Configuration["JWT_AUDIENCE"] ?? "TccProway.Client";
 
-var externalClusters = new[] { "auth", "ia-whatsapp", "open-finance" };
-foreach (var cluster in externalClusters)
-{
-    var address = builder.Configuration[$"ReverseProxy:Clusters:{cluster}:Destinations:principal:Address"];
-    if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) ||
-        (!isDevelopment && uri.Scheme != Uri.UriSchemeHttps))
-    {
-        throw new InvalidOperationException(
-            $"O destino do serviço '{cluster}' deve ser uma URL HTTPS válida fora de Development.");
-    }
-}
+DestinosExternos.Validar(builder.Configuration, builder.Environment.IsDevelopment());
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
 {

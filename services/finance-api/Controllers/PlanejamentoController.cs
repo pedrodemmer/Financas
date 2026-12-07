@@ -1,6 +1,7 @@
 using Financas.Contracts;
 using Financas.Data;
 using Financas.Models;
+using Financas.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +12,7 @@ namespace Financas.Controllers;
 [Authorize(Policy = "UsuarioAutenticado")]
 [Route("api")]
 [Produces("application/json")]
-public class PlanejamentoController(FinancasDbContext db, TimeProvider clock) : ControllerBase
+public class PlanejamentoController(FinancasDbContext db, TimeProvider clock, ConsultasPlanejamento consultas) : ControllerBase
 {
     private Guid UsuarioId => Guid.Parse(User.FindFirst("sub")!.Value);
 
@@ -19,10 +20,7 @@ public class PlanejamentoController(FinancasDbContext db, TimeProvider clock) : 
     public async Task<ActionResult<IReadOnlyList<OrcamentoResponse>>> Orcamentos([FromQuery] string? mes, CancellationToken ct)
     {
         if (!TryMes(mes, out var inicio, out var fim)) return BadRequest("Informe o mês no formato AAAA-MM.");
-        var gastos = await db.Transacoes.AsNoTracking().Where(t => t.UsuarioId == UsuarioId && t.Tipo == TipoTransacao.Despesa && t.Data >= inicio && t.Data < fim)
-            .GroupBy(t => t.Categoria ?? "Sem categoria").Select(g => new { Categoria = g.Key, Total = g.Sum(t => t.Valor) }).ToDictionaryAsync(x => x.Categoria, x => x.Total, ct);
-        var items = await db.Orcamentos.AsNoTracking().Where(x => x.UsuarioId == UsuarioId).OrderBy(x => x.Categoria).ToListAsync(ct);
-        return Ok(items.Select(x => { var gasto = gastos.GetValueOrDefault(x.Categoria); return new OrcamentoResponse(x.Id, x.Categoria, x.LimiteMensal, gasto, x.LimiteMensal == 0 ? 0 : Math.Round(gasto / x.LimiteMensal * 100, 1)); }).ToList());
+        return Ok(await consultas.OrcamentosAsync(UsuarioId, inicio, fim, ct));
     }
 
     [HttpPost("orcamentos")]
@@ -44,7 +42,8 @@ public class PlanejamentoController(FinancasDbContext db, TimeProvider clock) : 
     }
 
     [HttpGet("recorrencias")]
-    public async Task<ActionResult<IReadOnlyList<RecorrenciaResponse>>> Recorrencias(CancellationToken ct) => Ok(await db.DespesasRecorrentes.AsNoTracking().Where(x => x.UsuarioId == UsuarioId).OrderBy(x => x.ProximoVencimento).Select(x => new RecorrenciaResponse(x.Id, x.Descricao, x.Valor, x.Categoria, x.ProximoVencimento)).ToListAsync(ct));
+    public async Task<ActionResult<IReadOnlyList<RecorrenciaResponse>>> Recorrencias(CancellationToken ct) =>
+        Ok(await consultas.RecorrenciasAsync(UsuarioId, ct));
 
     [HttpPost("recorrencias")]
     public async Task<ActionResult<RecorrenciaResponse>> CriarRecorrencia(RecorrenciaRequest request, CancellationToken ct)
@@ -76,7 +75,8 @@ public class PlanejamentoController(FinancasDbContext db, TimeProvider clock) : 
     }
 
     [HttpGet("metas")]
-    public async Task<ActionResult<IReadOnlyList<MetaResponse>>> Metas(CancellationToken ct) => Ok(await db.MetasEconomia.AsNoTracking().Where(x => x.UsuarioId == UsuarioId).OrderBy(x => x.Prazo).Select(x => new MetaResponse(x.Id, x.Nome, x.ValorAlvo, x.ValorGuardado, x.Prazo)).ToListAsync(ct));
+    public async Task<ActionResult<IReadOnlyList<MetaResponse>>> Metas(CancellationToken ct) =>
+        Ok(await consultas.MetasAsync(UsuarioId, ct));
 
     [HttpPost("metas")]
     public async Task<ActionResult<MetaResponse>> CriarMeta(MetaRequest request, CancellationToken ct)

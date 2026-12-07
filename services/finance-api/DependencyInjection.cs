@@ -1,9 +1,11 @@
 ﻿using Financas.Repositories;
 using Financas.Services;
+using System.Threading.RateLimiting;
+using Financas.Services.Nexo;
 using Financas.MicroServices;
 using Financas.MicroServices.Auth;
 using Financas.MicroServices.IaWhatsApp;
-using Financas.MicroServices.OpenFinance; 
+using Financas.MicroServices.OpenFinance;
 using Financas.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -24,7 +26,38 @@ public static class DependencyInjection
 
         services.AddScoped<ITransacaoRepository, TransacaoRepository>();
         services.AddScoped<TransacaoService>();
+        services.AddScoped<ConsultasPlanejamento>();
+        services.Configure<DadosWhatsAppOptions>(configuration.GetSection(DadosWhatsAppOptions.Secao));
+        services.AddScoped<ConsultaSnapshotWhatsApp>();
         services.AddSingleton(TimeProvider.System);
+
+        services.Configure<GroqOptions>(configuration.GetSection("Groq"));
+        services.Configure<GeminiOptions>(configuration.GetSection("Gemini"));
+        services.Configure<ElevenLabsOptions>(configuration.GetSection("ElevenLabs"));
+        services.AddScoped<FerramentasNexo>();
+        services.AddScoped<AssistenteNexo>();
+        services.AddSingleton<PartitionedRateLimiter<Guid>>(_ => PartitionedRateLimiter.Create<Guid, Guid>(
+            usuarioId => RateLimitPartition.GetFixedWindowLimiter(usuarioId,
+                _ => new() { PermitLimit = 12, Window = TimeSpan.FromMinutes(1) })));
+        services.AddScoped<ConversaNexoService>();
+        services.AddSingleton<SintetizadorChie>();
+        services.AddHttpClient(SintetizadorChie.Cliente, http =>
+            {
+                http.Timeout = TimeSpan.FromSeconds(20);
+                http.MaxResponseContentBufferSize = 8 * 1024 * 1024;
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+            .RemoveAllLoggers();
+        services.AddHttpClient<ModeloNexo>(http => http.MaxResponseContentBufferSize = 256 * 1024)
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+            .RemoveAllLoggers();
+        services.AddHttpClient<TranscritorChie>(http =>
+            {
+                http.Timeout = TimeSpan.FromSeconds(25);
+                http.MaxResponseContentBufferSize = 64 * 1024;
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+            .RemoveAllLoggers();
 
         AddClientesServicosExternos(services, configuration);
 

@@ -20,7 +20,6 @@ public class TransacaoConfiguration : IEntityTypeConfiguration<Transacao>
         builder.Property(t => t.Data).IsRequired();
         builder.Property(t => t.CriadoEm).IsRequired();
 
-        builder.HasIndex(t => t.Data);
         builder.HasIndex(t => new { t.UsuarioId, t.Data });
     }
 }

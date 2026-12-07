@@ -9,6 +9,7 @@ public class FinancasDbContext(DbContextOptions<FinancasDbContext> options) : Db
     public DbSet<Orcamento> Orcamentos => Set<Orcamento>();
     public DbSet<DespesaRecorrente> DespesasRecorrentes => Set<DespesaRecorrente>();
     public DbSet<MetaEconomia> MetasEconomia => Set<MetaEconomia>();
+    public DbSet<ConversaNexo> ConversasNexo => Set<ConversaNexo>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

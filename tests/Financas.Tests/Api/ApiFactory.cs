@@ -27,9 +27,6 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("ServicosExternos:Auth:BaseUrl", "https://auth.test/");
         builder.UseSetting("ServicosExternos:IaWhatsApp:BaseUrl", "https://ia.test/");
         builder.UseSetting("ServicosExternos:OpenFinance:BaseUrl", "https://open-finance.test/");
-        builder.UseSetting("ReverseProxy:Clusters:auth:Destinations:principal:Address", "https://auth.test/");
-        builder.UseSetting("ReverseProxy:Clusters:ia-whatsapp:Destinations:principal:Address", "https://ia.test/");
-        builder.UseSetting("ReverseProxy:Clusters:open-finance:Destinations:principal:Address", "https://open-finance.test/");
         builder.UseSetting("Cors:AllowedOrigins:0", "https://frontend.test");
 
         builder.ConfigureTestServices(services =>

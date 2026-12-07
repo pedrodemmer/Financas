@@ -30,4 +30,8 @@
     <ProjectReference Include="..\..\services\finance-api\Financas.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\..\services\gateway\DestinosExternos.cs" Link="Infra\DestinosExternos.cs" />
+  </ItemGroup>
+
 </Project>

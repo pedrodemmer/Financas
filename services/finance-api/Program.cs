@@ -4,6 +4,8 @@ using System.Text.Json.Serialization;
 using Financas;
 using Financas.Data;
 using Financas.MicroServices;
+using Financas.MicroServices.IaWhatsApp;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.EntityFrameworkCore;
@@ -68,10 +70,12 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
         ValidateLifetime = true, ClockSkew = TimeSpan.FromSeconds(30)
     };
-});
+}).AddScheme<AuthenticationSchemeOptions, DadosWhatsAppAuthenticationHandler>(
+    DadosWhatsAppAuthenticationHandler.Esquema, _ => { })
+    .AddScheme<AuthenticationSchemeOptions, DadosWhatsAppAuthenticationHandler>(
+        DadosWhatsAppAuthenticationHandler.EsquemaChie, _ => { });
 builder.Services.AddAuthorization(options => options.AddPolicy("UsuarioAutenticado", policy =>
     policy.RequireAuthenticatedUser().RequireClaim("sub")));
-
 var app = builder.Build();
 
 if (app.Configuration.GetValue<bool>("Database:AplicarMigracoesAoIniciar"))

@@ -1,5 +1,5 @@
 # Build a partir da raiz do repositório:  docker build -f services/finance-api/Dockerfile .
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS base
 WORKDIR /app
 EXPOSE 8080
 

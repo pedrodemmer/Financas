@@ -14,8 +14,14 @@ TestResults/
 .env
 .env.*
 !.env.example
+appsettings.Development.json
 appsettings.*.local.json
 /demo-credentials.local.json
+
+# Cópias locais e pacote de transferência
+/Financas-voz-test/
+/Financas-migracao.zip
+/Financas-migracao-*.zip
 
 # Frontend
 node_modules/

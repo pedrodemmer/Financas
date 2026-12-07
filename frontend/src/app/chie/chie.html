@@ -1,0 +1,154 @@
+<section class="chie-panel" aria-labelledby="chie-conversa">
+  <header class="chat-header">
+    <span class="chie-mark"><app-icon nome="sparkles" /></span>
+    <h2 id="chie-conversa">Conversa</h2>
+    <button
+      class="chat-button new-chat"
+      type="button"
+      [disabled]="!conversa() || ocupado() || gravando()"
+      (click)="novaConversa()"
+    >
+      <app-icon nome="plus" />
+      Nova conversa
+    </button>
+  </header>
+
+  <div #historico class="chat-history" role="log" aria-label="Histórico da conversa" tabindex="0">
+    @if (carregando()) {
+      <p class="chat-status"><span class="status-dot"></span> Carregando conversa…</p>
+    } @else if (conversa(); as atual) {
+      @if (!atual.mensagens.length && !pendente()) {
+        <div class="chat-welcome">
+          <span class="chie-mark welcome-mark"><app-icon nome="sparkles" /></span>
+          <h3>O que você quer analisar?</h3>
+          <p>Pergunte sobre seus lançamentos, orçamentos e metas.</p>
+          <div class="prompt-list" aria-label="Sugestões de perguntas">
+            @for (sugestao of sugestoes; track sugestao) {
+              <button class="chat-button" type="button" [disabled]="ocupado() || gravando()" (click)="enviar(sugestao)">
+                {{ sugestao }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+      @for (mensagem of atual.mensagens; track $index; let indice = $index) {
+        <article class="chat-message" [class.user-message]="mensagem.autor === 'usuario'">
+          <span class="message-author">{{ mensagem.autor === 'usuario' ? 'Você' : 'Chie' }}</span>
+          @if (mensagem.autor === 'nexo' ? mensagem.displayText : undefined; as displayText) {
+            <div class="message-markdown" [innerHTML]="displayText | chieMarkdown"></div>
+          } @else {
+            @if (mensagem.texto) {
+              <p class="message-text">{{ mensagem.texto }}</p>
+            }
+            @for (bloco of mensagem.blocos; track $index) {
+              <div class="answer-block" [class.estimate]="bloco.tipo === 'estimativa'" [class.recommendation]="bloco.tipo === 'recomendacao'">
+                <span class="answer-kind">{{ rotulos[bloco.tipo] }}</span>
+                <h3>{{ bloco.titulo }}</h3>
+                @for (linha of bloco.linhas; track $index) {
+                  <p>{{ linha }}</p>
+                }
+              </div>
+            }
+          }
+          @if (mensagem.autor === 'nexo' && podeOuvir) {
+            <button
+              class="chat-button play-answer"
+              type="button"
+              [attr.aria-pressed]="ouvindo() === indice || preparandoAudio() === indice"
+              [disabled]="gravando() || ocupado()"
+              (click)="alternarAudio(indice)"
+            >
+              <app-icon [nome]="ouvindo() === indice || preparandoAudio() === indice ? 'stop' : 'speaker'" />
+              @if (preparandoAudio() === indice) {
+                Cancelar preparo do áudio
+              } @else {
+                {{ ouvindo() === indice ? 'Parar áudio' : 'Ouvir resposta' }}
+              }
+            </button>
+          }
+        </article>
+      }
+      @if (pendente(); as pergunta) {
+        <article class="chat-message user-message">
+          <span class="message-author">Você</span>
+          <p class="message-text">{{ pergunta }}</p>
+        </article>
+        <p class="chat-status"><span class="status-dot"></span> A Chie está analisando sua pergunta…</p>
+      }
+    }
+  </div>
+
+  <form class="chat-form" (ngSubmit)="enviar()">
+    @if (erro(); as mensagem) {
+      <div class="chat-error">
+        <p role="alert">{{ mensagem }}</p>
+        @if (!conversa() && !carregando()) {
+          <button class="chat-button" type="button" (click)="carregar()">Tentar novamente</button>
+        }
+      </div>
+    }
+    @if (reiniciando()) {
+      <p class="voice-status" role="status">Iniciando nova conversa…</p>
+    } @else if (solicitandoMicrofone()) {
+      <p class="voice-status" role="status">Aguardando acesso ao microfone…</p>
+    } @else if (gravando()) {
+      <p class="voice-status" role="status">Gravando sua pergunta…</p>
+    } @else if (enviandoAudio()) {
+      <p class="voice-status" role="status">Transcrevendo e analisando seu áudio…</p>
+    }
+    <div class="chat-composer">
+      <label class="sr-only" for="chie-pergunta">Sua pergunta para a Chie</label>
+      <textarea
+        #campoPergunta
+        id="chie-pergunta"
+        name="pergunta"
+        rows="2"
+        placeholder="Escreva uma pergunta"
+        [attr.maxlength]="limiteTexto"
+        [readonly]="ocupado() || gravando()"
+        [ngModel]="rascunho()"
+        (ngModelChange)="rascunho.set($event)"
+        (keydown)="aoPressionarTecla($event)"
+      ></textarea>
+      @if (podeGravar) {
+        <button
+          class="chat-button icon-action"
+          type="button"
+          [class.recording]="gravando()"
+          [attr.aria-pressed]="gravando()"
+          [attr.aria-label]="gravando() ? 'Parar e enviar áudio' : 'Gravar pergunta'"
+          [title]="gravando() ? 'Parar e enviar áudio' : 'Gravar pergunta'"
+          [disabled]="!conversa() || ocupado()"
+          (click)="alternarMicrofone()"
+        >
+          <app-icon [nome]="gravando() ? 'stop' : 'microphone'" />
+        </button>
+      }
+      <input #arquivoAudio type="file" accept=".webm,.wav" hidden (change)="enviarArquivo(arquivoAudio)" />
+      <button
+        class="chat-button icon-action"
+        type="button"
+        aria-label="Enviar arquivo de áudio"
+        title="Enviar arquivo de áudio WebM ou WAV"
+        [disabled]="!conversa() || ocupado() || gravando()"
+        (click)="arquivoAudio.click()"
+      >
+        <app-icon nome="upload" />
+      </button>
+      <button
+        class="chat-button send-message"
+        type="submit"
+        aria-label="Enviar pergunta"
+        title="Enviar pergunta"
+        [disabled]="!conversa() || !rascunho().trim() || ocupado() || gravando()"
+      >
+        <app-icon nome="send" />
+      </button>
+    </div>
+    <p class="chat-note">
+      O histórico é compartilhado com o WhatsApp vinculado. As perguntas passam pelo provedor de IA configurado.
+      Os áudios são enviados à Groq para transcrição.
+      A ElevenLabs recebe a versão falada da resposta para gerar a voz.
+    </p>
+  </form>
+</section>

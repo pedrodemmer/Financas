@@ -22,6 +22,15 @@ namespace Financas.Data.Migrations
 
             MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
 
+            modelBuilder.Entity("Financas.Models.ConversaNexo", b =>
+                {
+                    b.Property<Guid>("UsuarioId").HasColumnType("char(36)");
+                    b.Property<string>("Historico").IsRequired().HasColumnType("longtext");
+                    b.Property<Guid>("Revisao").IsConcurrencyToken().HasColumnType("char(36)");
+                    b.HasKey("UsuarioId");
+                    b.ToTable("conversas_nexo", (string)null);
+                });
+
             modelBuilder.Entity("Financas.Models.Orcamento", b =>
                 {
                     b.Property<Guid>("Id").HasColumnType("char(36)");

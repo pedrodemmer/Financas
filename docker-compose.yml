@@ -35,6 +35,13 @@ services:
       ServicosExternos__Auth__BaseUrl: ${AUTH_URL:?Defina AUTH_URL com endereço HTTPS}
       ServicosExternos__IaWhatsApp__BaseUrl: ${IA_WHATSAPP_URL:?Defina IA_WHATSAPP_URL com endereço HTTPS}
       ServicosExternos__OpenFinance__BaseUrl: ${OPEN_FINANCE_URL:?Defina OPEN_FINANCE_URL com endereço HTTPS}
+      DadosWhatsApp__ApiKey: ${WHATSAPP_FINANCIAL_DATA_API_KEY:-}
+      DadosWhatsApp__Vinculos__0__Telefone: ${WHATSAPP_FINANCIAL_DATA_PHONE:-}
+      DadosWhatsApp__Vinculos__0__UsuarioId: ${WHATSAPP_FINANCIAL_DATA_USER_ID:-}
+      Groq__ApiKey: ${GROQ_API_KEY:-}
+      Gemini__ApiKey: ${GEMINI_API_KEY:-}
+      ElevenLabs__ApiKey: ${ELEVENLABS_API_KEY:-}
+      ElevenLabs__VoiceId: ${ELEVENLABS_VOICE_ID:-}
       Cors__AllowedOrigins__0: ${CORS_ORIGIN:-http://localhost:4200}
     networks:
       - api-database

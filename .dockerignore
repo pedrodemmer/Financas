@@ -1,4 +1,5 @@
 **/.classpath
+**/.angular
 **/.dockerignore
 **/.env
 **/.git
@@ -16,6 +17,11 @@
 **/charts
 **/docker-compose*
 **/Dockerfile*
+**/dist
+**/demo-credentials.local.json
+Financas-migracao*.zip
+Financas-voz-test
+.tools
 **/node_modules
 **/npm-debug.log
 **/obj
